@@ -17,6 +17,7 @@ export class Szene
         this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
         this.renderer.toneMappingExposure = 1.05;
         this.renderer.shadowMap.enabled = true;
+        this.renderer.shadowMap.autoUpdate = false;
         this.szene = new THREE.Scene();
         this.kamera = new THREE.PerspectiveCamera(38, 1, 0.08, 420);
         this.steuerung = new OrbitControls(this.kamera, leinwand);
@@ -83,7 +84,7 @@ export class Szene
             f.u.uDa.value = k.da;
             f.u.uRaeude.value = k.wolf?.raeude ?? 0;
             f.u.uFell.value = k.art === 'wolf' ? 0.72 + 0.38 * winter + 0.15 * k.welpe : 1;
-            if (k.wolf) f.stoff.color.set(FELLTON[Math.floor(k.wolf.fell * FELLTON.length)]).lerp(WELPENTON, k.welpe * 0.75);
+            if (k.wolf) f.stoff.color.set(FELLTON[Math.floor(k.wolf.fell * FELLTON.length)]).lerp(WELPENTON, k.welpe * 0.75).multiplyScalar(1 + 0.35 * winter);
         }
     }
 
@@ -187,6 +188,8 @@ export class Szene
             this.ring.position.set(auswahl.p.x, auswahl.p.y + 0.04, auswahl.p.z);
             this.ring.scale.setScalar(0.5 + 0.75 * auswahl.groesse);
         }
+        // Schatten nur in jedem zweiten Bild neu, das fällt nicht auf und spart viel
+        this.renderer.shadowMap.needsUpdate = this.gerade = !this.gerade;
         this.renderer.render(this.szene, this.kamera);
     }
 

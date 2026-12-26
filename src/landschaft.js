@@ -11,26 +11,43 @@ const RAUSCHEN = `
     float rausch(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
         return mix(mix(wuerfel(i), wuerfel(i + vec2(1, 0)), f.x), mix(wuerfel(i + vec2(0, 1)), wuerfel(i + vec2(1, 1)), f.x), f.y); }`;
 
+// Nebel vor der Tonwertkurve mischen, dann passt er genau zum Himmel. Zur Sonne hin leuchtet er.
+THREE.ShaderChunk.fog_fragment = '';
+THREE.ShaderChunk.tonemapping_fragment = `
+    #ifdef USE_FOG
+        vec3 nebelfarbe = sRGBTransferEOTF(vec4(fogColor, 1.0)).rgb;
+        #ifdef SONNENDUNST
+            nebelfarbe += uSonnenlicht * 0.05 * pow(max(dot(normalize(vWelt - cameraPosition), uSonne), 0.0), 5.0);
+        #endif
+        gl_FragColor.rgb = mix(nebelfarbe, gl_FragColor.rgb, exp(-fogDensity * fogDensity * vFogDepth * vFogDepth));
+    #endif
+    ${THREE.ShaderChunk.tonemapping_fragment}`;
+
+// Boden und Halme teilen sich die Farbe, so wächst das Gras sichtbar aus der Wiese
+const WIESE = `
+    vec3 wiese(vec2 p) { return uGras * mix(vec3(1.16, 0.98, 0.8), vec3(0.76, 1.02, 0.8), smoothstep(0.25, 0.75, rausch(p * 0.17))) * (0.8 + 0.4 * rausch(p * 0.8 + 3.0)); }`;
+
 // Mitte und Kantenlänge des Bereichs, in dem Spuren im Schnee bleiben
 const SPUR = { x: 0, z: -4, weite: 68, punkte: 2048 };
 const ZEITEN = {
-    tag: { oben: '#5b93bd', unten: '#c3d5d8', licht: '#fff0d6', staerke: 3.1, sonne: [-0.45, 0.72, 0.5], himmel: '#cfe0ea', erde: '#6d6547', fuell: 1.7, nebel: '#bccbcb', dichte: 0.0085, stern: 0, glut: 0 },
-    daemmerung: { oben: '#39516b', unten: '#e6a46c', licht: '#ffa861', staerke: 5, sonne: [-0.86, 0.27, -0.28], himmel: '#9db0c8', erde: '#5f4a38', fuell: 2.7, nebel: '#b08d75', dichte: 0.0135, stern: 0.12, glut: 1 },
-    nacht: { oben: '#070e1c', unten: '#1c2c42', licht: '#a9c4ee', staerke: 2.2, sonne: [0.5, 0.62, -0.42], himmel: '#4a648c', erde: '#1a2028', fuell: 2.6, nebel: '#1b2a3a', dichte: 0.014, stern: 1, glut: 0 },
+    tag: { oben: '#3f7fb8', unten: '#bcd6e2', licht: '#ffe6bd', staerke: 4.1, sonne: [-0.62, 0.55, 0.36], himmel: '#b9d4ee', erde: '#57583a', fuell: 1.45, nebel: '#a3bfcc', dichte: 0.007, stern: 0, glut: 0 },
+    daemmerung: { oben: '#34507a', unten: '#eeb079', licht: '#ff9c55', staerke: 5.2, sonne: [-0.86, 0.27, -0.28], himmel: '#8ea6cf', erde: '#54453c', fuell: 2.3, nebel: '#b58c78', dichte: 0.0125, stern: 0.12, glut: 1 },
+    nacht: { oben: '#0a1630', unten: '#29436b', licht: '#a9c8ff', staerke: 3.3, sonne: [0.5, 0.62, -0.42], himmel: '#5b7fb8', erde: '#1d2632', fuell: 2.7, nebel: '#223a59', dichte: 0.0125, stern: 1, glut: 0 },
 };
 const JAHR = {
-    gras: [[1, '#8d8560'], [80, '#8d8a5a'], [120, '#7b8650'], [180, '#827f4c'], [240, '#a08f51'], [300, '#93794a'], [366, '#8d8560']],
-    laub: [[1, '#6b5a44'], [100, '#a8bd62'], [150, '#6f9440'], [235, '#7d9240'], [275, '#d9a02f'], [305, '#b5702a'], [366, '#6b5a44']],
+    gras: [[1, '#8d8560'], [80, '#8b8c56'], [120, '#7c9150'], [180, '#77874a'], [240, '#8a8c48'], [300, '#94814c'], [366, '#8d8560']],
+    laub: [[1, '#6b5a44'], [100, '#b4cb68'], [150, '#86a94c'], [235, '#8ea04a'], [275, '#e6ab35'], [305, '#c07a30'], [366, '#6b5a44']],
 };
 const farbe = (liste, tag, ziel) => { const i = Math.max(1, liste.findIndex(p => p[0] >= tag)), [a, b] = [liste[i - 1], liste[i]]; return ziel.set(a[1]).lerp(hilf.set(b[1]), (tag - a[0]) / (b[0] - a[0])); };
 const hilf = new THREE.Color();
+const rausch2 = (x, z) => 0.5 + 0.499 * Math.sin(Math.round(x / 3) * 12.9 + Math.round(z / 3) * 78.2);
 
 export class Landschaft
 {
     constructor(szene)
     {
         this.szene = szene;
-        this.u = { uZeit: { value: 0 }, uSchnee: { value: 0 }, uGrau: { value: 0 }, uLaub: { value: new THREE.Color() }, uBelaubt: { value: 1 }, uGras: { value: new THREE.Color() }, uSpuren: { value: null }, uLoch: { value: new THREE.Vector4(0, 0, 0, 0) } };
+        this.u = { uZeit: { value: 0 }, uSchnee: { value: 0 }, uGrau: { value: 0 }, uLaub: { value: new THREE.Color() }, uBelaubt: { value: 1 }, uGras: { value: new THREE.Color() }, uSpuren: { value: null }, uLoch: { value: new THREE.Vector4(0, 0, 0, 0) }, uSonne: { value: V(0, 1, 0) }, uSonnenlicht: { value: new THREE.Color() }, uBluete: { value: 0 }, uHerbst: { value: 0 } };
         this.jetzt = Object.fromEntries(Object.entries(ZEITEN.daemmerung).map(([k, v]) => [k, typeof v === 'string' ? new THREE.Color(v) : Array.isArray(v) ? V(...v).normalize() : v]));
         szene.fog = new THREE.FogExp2('#ffffff', 0.012);
         this.licht();
@@ -48,13 +65,13 @@ export class Landschaft
         this.rabenbild();
     }
 
-    /** Lambert mit eigenen Ergänzungen. `loch` macht Pflanzen vor dem beobachteten Tier durchsichtig. */
-    stoff(params, { kopf = '', ort = '', bild = '', loch = false } = {})
+    /** Lambert mit eigenen Ergänzungen. `loch` macht Pflanzen vor dem beobachteten Tier durchsichtig, `blatt` ist von beiden Seiten gleich hell und leuchtet im Gegenlicht. */
+    stoff(params, { kopf = '', ort = '', bild = '', loch = false, blatt = false } = {})
     {
         const m = new THREE.MeshLambertMaterial(params);
         m.onBeforeCompile = s => {
             Object.assign(s.uniforms, this.u);
-            const gemein = 'uniform float uZeit, uSchnee, uGrau, uBelaubt; uniform vec3 uLaub, uGras; uniform sampler2D uSpuren; uniform vec4 uLoch; varying vec3 vWelt; varying vec3 vNorm; varying float vTiefe;' + RAUSCHEN;
+            const gemein = '#define SONNENDUNST\nuniform float uZeit, uSchnee, uGrau, uBelaubt, uBluete, uHerbst; uniform vec3 uSonne, uSonnenlicht; uniform vec3 uLaub, uGras; uniform sampler2D uSpuren; uniform vec4 uLoch; varying vec3 vWelt; varying vec3 vNorm; varying float vTiefe;' + RAUSCHEN + WIESE;
             s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${gemein}${kopf}`)
                 .replace('#include <begin_vertex>', `vec3 transformed = position; vNorm = normal;
                     #ifdef USE_INSTANCING
@@ -76,8 +93,10 @@ export class Landschaft
                     diffuseColor.rgb = mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(0.3, 0.5, 0.2))), uGrau);
                     #include <alphatest_fragment>
                     ${loch ? 'if (vTiefe < 1.5 + 2.5 * wuerfel(gl_FragCoord.xy)) discard; if (uLoch.w > 0.0 && vTiefe < uLoch.w - 0.8) { float l = length(gl_FragCoord.xy - uLoch.xy) / uLoch.z; if (l < 0.75 + 0.5 * wuerfel(gl_FragCoord.xy)) discard; }' : ''}`);
+            if (blatt) s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', 'vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;')
+                .replace('#include <opaque_fragment>', 'outgoingLight += diffuseColor.rgb * uSonnenlicht * 0.22 * pow(max(dot(normalize(vWelt - cameraPosition), uSonne), 0.0), 3.0);\n#include <opaque_fragment>');
         };
-        m.customProgramCacheKey = () => kopf + ort + bild + loch;
+        m.customProgramCacheKey = () => kopf + ort + bild + loch + blatt;
         return m;
     }
 
@@ -86,10 +105,10 @@ export class Landschaft
         this.sonne = new THREE.DirectionalLight('#fff', 3);
         this.sonne.castShadow = true;
         this.sonne.shadow.mapSize.set(2048, 2048);
-        Object.assign(this.sonne.shadow, { bias: -0.0006, normalBias: 0.03 });
+        Object.assign(this.sonne.shadow, { bias: -0.0006, normalBias: 0.03, radius: 2 });
         Object.assign(this.sonne.shadow.camera, { left: -24, right: 24, top: 24, bottom: -24, near: 1, far: 130 });
         this.fuell = new THREE.HemisphereLight('#fff', '#555', 1);
-        this.hoehlenlicht = new THREE.PointLight('#ffb877', 5, 6, 1.4);
+        this.hoehlenlicht = new THREE.PointLight('#ffb877', 4.5, 6, 1.4);
         this.hoehlenlicht.position.set(BAU.kammer.x + 0.4, 1.05, BAU.schnitt + 0.7);
         this.szene.add(this.sonne, this.sonne.target, this.fuell, this.hoehlenlicht);
     }
@@ -103,17 +122,20 @@ export class Landschaft
             fragmentShader: `uniform vec3 oben, unten, nebel, sonne; uniform float stern, glut, uZeit; varying vec3 r; ${RAUSCHEN}
                 void main() {
                     vec3 n = normalize(r);
-                    vec3 f = mix(unten, oben, pow(clamp(n.y * 1.9, 0.0, 1.0), 0.6));
+                    vec3 f = mix(unten, oben, pow(clamp(n.y * 1.7, 0.0, 1.0), 0.65));
                     float g = max(dot(n, sonne), 0.0), nachts = step(0.5, stern);
-                    f += vec3(1.0, 0.55, 0.25) * (pow(g, 6.0) * 0.45 * glut + pow(g, 700.0) * 5.0 * (1.0 - nachts));
+                    f += vec3(1.0, 0.55, 0.25) * (pow(g, 6.0) * 0.5 * glut + pow(g, 14.0) * 0.12 * (1.0 - nachts) + pow(g, 700.0) * 5.0 * (1.0 - nachts));
                     vec2 raster = vec2(atan(n.x, n.z) * 42.0, n.y * 50.0), feld = floor(raster);
                     float s = wuerfel(feld);
                     f += vec3(0.85, 0.92, 1.1) * step(0.84, s) * smoothstep(0.09, 0.0, length(fract(raster) - 0.3 - 0.4 * vec2(wuerfel(feld + 3.1), wuerfel(feld + 8.7)))) * (0.7 + 0.4 * sin(uZeit * 1.7 + s * 400.0)) * stern * smoothstep(0.08, 0.35, n.y);
                     if (n.y > 0.01) {
                         vec2 p = n.xz / (n.y + 0.2) * 1.5 + uZeit * 0.003;
-                        float w = rausch(p * vec2(0.7, 1.6)) * 0.55 + rausch(p * 2.3 + 7.0) * 0.28 + rausch(p * 5.1) * 0.17;
-                        float d = smoothstep(0.48, 0.8, w) * smoothstep(0.02, 0.2, n.y) * (1.0 - 0.75 * nachts);
-                        f = mix(f, mix(unten * 1.12, vec3(1.0, 0.5, 0.36), glut * 0.5 * pow(g * 0.5 + 0.5, 2.0)) + vec3(0.05), d * 0.6);
+                        p += 0.5 * rausch(p * 1.3);
+                        float w = rausch(p * vec2(0.7, 1.4)) * 0.5 + rausch(p * 2.1 + 7.0) * 0.26 + rausch(p * 4.7) * 0.15 + rausch(p * 10.0) * 0.09;
+                        float d = smoothstep(0.46, 0.7, w) * smoothstep(0.02, 0.22, n.y);
+                        // Dünne Ränder leuchten zur Sonne hin, dicke Mitten sind unten grau
+                        vec3 rand = mix(unten * 1.1 + 0.16, vec3(1.25, 0.58, 0.38), glut * 0.75 * pow(g * 0.5 + 0.5, 2.0)), kern = mix(unten, oben, 0.35) * 0.95;
+                        f = mix(f, mix(mix(rand, kern, smoothstep(0.55, 0.85, w)), f * 1.7 + 0.01, nachts), d * 0.8);
                     }
                     float m = dot(n, sonne);
                     f = mix(f + vec3(0.2, 0.27, 0.4) * pow(max(m, 0.0), 150.0) * nachts, vec3(1.25, 1.22, 1.08) * (0.72 + 0.35 * rausch(n.xy * 55.0)), smoothstep(0.9989, 0.9991, m) * nachts);
@@ -185,15 +207,21 @@ export class Landschaft
             // Öffnung des Höhlengangs an der rechten Flanke
             if (w.x > ${(BAU.rechts - 1.9).toFixed(2)} && w.x < ${(BAU.rechts + 0.1).toFixed(2)} && vWelt.y > 0.06 && vWelt.y < 0.95 && abs(w.y - ${BAU.gang.toFixed(2)}) < 0.52 * sqrt(max(0.0, 1.0 - pow(vWelt.y / 0.98, 3.0)))) discard;
             float gross = rausch(w * 0.16), mittel = rausch(w * 0.7 + 9.0), fein = rausch(w * 5.0), korn = rausch(w * 34.0) * 0.6 + rausch(w * 71.0) * 0.4;
-            vec3 nadel = mix(vec3(0.17, 0.105, 0.06), vec3(0.29, 0.19, 0.11), fein * 0.6 + korn * 0.4);
-            vec3 moos = mix(vec3(0.085, 0.12, 0.035), vec3(0.17, 0.21, 0.06), fein * 0.7 + korn * 0.3);
-            vec3 gras = uGras * (0.36 + 0.36 * fein + 0.2 * korn) * mix(vec3(1.12, 0.94, 0.9), vec3(0.85, 1.0, 0.8), gross);
+            float relief = rausch(w * 22.0) - rausch(w * 22.0 + uSonne.xz * 0.9);
+            vec3 nadel = mix(vec3(0.1, 0.062, 0.038), vec3(0.27, 0.17, 0.1), fein * 0.4 + korn * 0.6);
+            vec3 moos = mix(vec3(0.085, 0.12, 0.035), vec3(0.17, 0.21, 0.06), fein * 0.5 + korn * 0.5);
+            vec3 gras = wiese(w) * (0.42 + 0.14 * fein + 0.2 * korn);
             vec3 sand = vec3(0.42, 0.33, 0.21) * (0.8 + 0.25 * fein + 0.15 * korn);
             float offen = max(max(smoothstep(15.0, 7.0, length(w - vec2(0.0, 3.0))), smoothstep(${JAGDWIESE.r + 6}.0, ${JAGDWIESE.r - 6}.0, length(w - vec2(${JAGDWIESE.x}.0, ${JAGDWIESE.z}.0)))), max(smoothstep(17.0, 9.0, length(w - vec2(${WEIDE.x}.0, ${WEIDE.z}.0))), smoothstep(10.0, 5.0, length(w - vec2(14.0, -8.0)))));
             offen = max(offen, smoothstep(2.0, 16.0, w.y - abs(w.x) * 0.8));
             vec3 f = mix(nadel, moos, smoothstep(0.42, 0.62, gross * 0.6 + mittel * 0.4));
             f = mix(f, gras, clamp(offen * 1.3 - mittel * 0.45, 0.0, 1.0));
             f = mix(f, sand, smoothstep(3.6, 0.6, length((w - vec2(-5.6, -3.6)) * vec2(0.8, 1.1)) + mittel * 1.6 - 0.8));
+            // Einzelne Blätter, im Herbst viele
+            vec2 bz = w * 7.0, bf = floor(bz), bo = fract(bz) - 0.3 - 0.4 * vec2(wuerfel(bf + 1.0), wuerfel(bf + 6.0)); float br = wuerfel(bf + 11.0), bw = br * 40.0;
+            bo = mat2(cos(bw), -sin(bw), sin(bw), cos(bw)) * bo;
+            f = mix(f, mix(vec3(0.3, 0.15, 0.05), vec3(0.62, 0.36, 0.07), wuerfel(bf + 4.0)), smoothstep(0.24, 0.18, length(bo * vec2(1.0, 1.9))) * step(1.0 - 0.06 - 0.5 * uHerbst * smoothstep(0.3, 0.6, mittel), br));
+            f *= 1.0 + 0.3 * relief + 0.35 * (rausch(w * 130.0) - 0.5) * smoothstep(14.0, 3.0, vTiefe);
             float decke = smoothstep(0.0, 0.35, uSchnee * 1.25 - (1.0 - vNorm.y) * 1.2 - (mittel * 0.5 + fein * 0.22) * (1.0 - uSchnee));
             vec2 st = (w - vec2(${SPUR.x}.0, ${SPUR.z}.0)) / ${SPUR.weite}.0 + 0.5;
             float spur = all(lessThan(abs(st - 0.5), vec2(0.5))) ? texture2D(uSpuren, st).r : 0.0;
@@ -211,13 +239,14 @@ export class Landschaft
         const { schnitt: z0, links, rechts, kammer, gang } = BAU, g = new THREE.Group();
         const erde = this.stoff({ side: THREE.DoubleSide }, { bild: `
             float s = rausch(vWelt.xy * vec2(2.2, 9.0)) * 0.5 + rausch(vWelt.xy * 14.0) * 0.3 + rausch(vWelt.xz * 11.0) * 0.2;
-            vec3 f = mix(vec3(0.2, 0.125, 0.07), vec3(0.5, 0.35, 0.2), s) * (0.82 + 0.3 * rausch(vWelt.xy * 75.0));
+            vec3 f = mix(vec3(0.13, 0.085, 0.052), vec3(0.34, 0.235, 0.145), s) * (0.75 + 0.45 * rausch(vWelt.xy * 60.0));
+            f *= 1.0 + 0.55 * (rausch(vWelt.xy * 26.0 + vWelt.z * 9.0) - rausch(vWelt.xy * 26.0 + vWelt.z * 9.0 + vec2(-0.4, 0.5)));
             vec2 kz = vWelt.xy * 4.5 + vWelt.z * 3.0, kf = floor(kz); float kr = wuerfel(kf + 2.0);
             vec2 km = fract(kz) - 0.35 - 0.3 * vec2(wuerfel(kf + 5.0), wuerfel(kf + 9.0));
             f = mix(f, vec3(0.3, 0.27, 0.23) * (0.5 + 0.7 * rausch(kz * 4.0)), smoothstep(0.05, 0.0, length(km * vec2(0.7 + kr, 1.5)) - 0.3 * (kr - 0.72)) * step(0.76, kr) * step(vNorm.y, 0.5));
             if (vNorm.y > 0.9) f = mix(vec3(0.25, 0.165, 0.095), vec3(0.44, 0.32, 0.19), rausch(vWelt.xz * 6.0) * 0.6 + rausch(vWelt.xz * 50.0) * 0.4);
             float tief = vWelt.z > ${(z0 - 0.03).toFixed(2)} ? 0.0 : 1.0;
-            f = mix(f, vec3(0.13, 0.09, 0.055), (1.0 - tief) * smoothstep(0.42, 0.1, vNorm.x));
+            f = mix(f, vec3(0.055, 0.038, 0.025), (1.0 - tief) * smoothstep(0.5, 0.05, vNorm.x + 0.25 * rausch(vWelt.xy * 5.0)));
             diffuseColor.rgb = f * mix(1.0, 0.8, tief);` });
         // Umriss von Kammer und Gang im Schnitt, von links unten im Uhrzeigersinn
         const oben = x => x < -11 ? 0.12 + 1.2 * Math.sqrt(Math.max(0, 1 - ((x - kammer.x) / 2.45) ** 2)) : 0;
@@ -263,12 +292,23 @@ export class Landschaft
         const seite = new THREE.ShapeGeometry(new THREE.Shape([new THREE.Vector2(-9.4, 0), ...flanke, new THREE.Vector2(-7.72, 0)])).translate(0, 0, zs);
         for (const geo of [front, innen, sohle, wand, seite]) { const m = new THREE.Mesh(geo, erde); m.receiveShadow = true; g.add(m); }
         // Wurzeln und Steine um den Eingang
-        const holz = this.stoff({ color: '#5a4230' });
-        const wurzel = (...punkte) => { const m = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(punkte.map(q => V(...q))), 24, 0.028, 6), holz); m.castShadow = true; g.add(m); };
-        wurzel([-9.5, 1.75, z0 - 0.5], [-8.7, 1.15, z0 - 0.25], [-8.1, 0.7, z0 + 0.06], [-7.8, 0.05, z0 + 0.12]);
-        wurzel([-9.3, 1.7, -6.3], [-8.4, 1.1, -6.25], [-7.9, 0.55, -6.2], [-7.5, 0, -6.1]);
-        wurzel([-9, 1.4, -5.2], [-8.6, 1.12, -5.4], [-8.35, 1.02, -5.8], [-8, 0.6, -6.1]);
-        for (const [x, y, d] of [[-14, 1.35, 0.5], [-12.2, 1.45, 0.35], [-15.2, 0.9, 0.4], [-10.4, 1.15, 0.3]]) wurzel([x + 0.25, hoehe(x + 0.25, z0 - 0.01) - 0.02, z0], [x + 0.1, y + 0.4, z0 + 0.03], [x - d * 0.4, y + 0.12, z0 + 0.03], [x - d, y - 0.08, z0 + 0.02]);
+        const holz = this.stoff({ color: '#4a3524' });
+        const wurzeln = [];
+        const wurzel = (dick, ...punkte) => {
+            const k = new THREE.CatmullRomCurve3(punkte.map(q => V(...q))), t = new THREE.TubeGeometry(k, 14, dick, 5), q = t.attributes.position;
+            // Zur Spitze hin dünner
+            for (let i = 0; i < q.count; i++) { const u = Math.floor(i / 6) / 14, m = k.getPointAt(u); q.setXYZ(i, ...V(q.getX(i), q.getY(i), q.getZ(i)).sub(m).multiplyScalar(1 - 0.85 * u).add(m).toArray()); }
+            wurzeln.push(t);
+        };
+        wurzel(0.024, [-9.5, 1.75, z0 - 0.5], [-8.7, 1.15, z0 - 0.25], [-8.1, 0.7, z0 + 0.06], [-7.8, 0.05, z0 + 0.12]);
+        wurzel(0.02, [-9.3, 1.7, -6.3], [-8.4, 1.1, -6.25], [-7.9, 0.55, -6.2], [-7.5, 0, -6.1]);
+        for (let i = 0; i < 30; i++) {
+            const x = rnd(links + 0.8, -9.3), o = hoehe(x, z0 - 0.01), lang = Math.min(rnd(0.12, 0.7), o - decke(x) + 0.12), zug = rnd(-0.18, 0.18);
+            if (lang > 0.1) wurzel(rnd(0.006, 0.017), [x, o - 0.03, z0 + 0.005], [x + zug * 0.6 + rnd(-0.04, 0.04), o - lang * 0.4, z0 + 0.025], [x + zug * 0.5, o - lang * 0.7, z0 + 0.03], [x + zug, o - lang, z0 + 0.03]);
+        }
+        const netz = new THREE.Mesh(mergeGeometries(wurzeln), holz);
+        netz.castShadow = true;
+        g.add(netz);
         this.szene.add(g);
     }
 
@@ -282,11 +322,11 @@ export class Landschaft
         const strich = (x, y, w, l, f, d) => { b.strokeStyle = f; b.lineWidth = d; b.beginPath(); b.moveTo(x, y); b.lineTo(x + Math.cos(w) * l, y + Math.sin(w) * l); b.stroke(); };
         if (art === 'kiefer') for (let i = 0; i < 46; i++) {
             const w = rnd(0, 6.28), r = Math.sqrt(zufall()) * 88, x = Math.cos(w) * r, y = Math.sin(w) * r * 0.72, h = rnd(0.55, 1);
-            for (let j = 0; j < 22; j++) strich(x, y, rnd(0, 6.28), rnd(14, 34), `rgb(${70 * h + 28},${96 * h + 36},${62 * h + 26})`, 2.2);
+            for (let j = 0; j < 22; j++) strich(x, y, rnd(0, 6.28), rnd(14, 34), `rgb(${105 * h + 20},${138 * h + 26},${72 * h + 22})`, 2);
         }
         if (art === 'fichte') for (let i = 0; i < 9; i++) {
             const w = -Math.PI / 2 + (i - 4) * 0.27, l = 118 - Math.abs(i - 4) * 9;
-            for (let t = 0; t < 1; t += 0.03) for (const s of [-1, 1]) { const h = 0.6 + 0.4 * t; strich(Math.cos(w) * l * t, 96 + Math.sin(w) * l * 1.7 * t, w + s * 0.8, 15, `rgb(${52 * h},${76 * h + 8},${52 * h})`, 3); }
+            for (let t = 0; t < 1; t += 0.03) for (const s of [-1, 1]) { const h = 0.6 + 0.4 * t; strich(Math.cos(w) * l * t, 96 + Math.sin(w) * l * 1.7 * t, w + s * 0.8, 15, `rgb(${46 + 34 * t * h},${66 + 48 * t * h},${46 + 22 * t * h})`, 3); }
         }
         if (art === 'blatt') for (let i = 0; i < 95; i++) {
             const w = rnd(0, 6.28), r = Math.sqrt(zufall()) * 112, h = rnd(150, 255);
@@ -325,11 +365,11 @@ export class Landschaft
             const holz = [], laub = [];
             if (art === 'kiefer') {
                 holz.push(kegel(12.5, 0.21, 0.07, fein ? 10 : 5, 0.22));
-                const n = fein ? 15 : 5;
+                const n = fein ? 17 : 10;
                 for (let i = 0; i < n; i++) {
                     const y = 7.6 + i / n * 5.2, w = i * 2.4, r = rnd(0.9, 2.1) * (1 - (i / n) ** 2 * 0.65), ende = V(Math.cos(w) * r, y + rnd(0, 0.7), Math.sin(w) * r);
                     if (fein) holz.push(ast(V(0.1, y - 0.4, 0), ende, 0.05));
-                    for (let j = 0; j < (fein ? 4 : 2); j++) laub.push(quad(fein ? rnd(1.5, 2.2) : 3.6, ende.clone().add(V(rnd(-0.6, 0.6), rnd(-0.1, 0.5), rnd(-0.6, 0.6))), euler(), ende.clone().setY(1.2).normalize()));
+                    for (let j = 0; j < (fein ? 4 : 2); j++) laub.push(quad(fein ? rnd(1.2, 1.9) : 2.3, ende.clone().add(V(rnd(-0.6, 0.6), rnd(-0.1, 0.5), rnd(-0.6, 0.6))), euler(), ende.clone().setY(1.6 + 1.2 * i / n).normalize()));
                 }
                 if (fein) for (let i = 0; i < 6; i++) { const w = i * 2.1, y = 3 + i * 0.75; holz.push(ast(V(0, y, 0), V(Math.cos(w) * rnd(0.4, 0.9), y + 0.05, Math.sin(w) * rnd(0.4, 0.9)), 0.022)); }
             }
@@ -370,12 +410,12 @@ export class Landschaft
             if (!orte.length) continue;
             const [holz, laub] = form(art, fein);
             const teile = [[holz, this.stoff({ side: art === 'birke' ? THREE.DoubleSide : THREE.FrontSide }, { ort: wind, bild: rinde[art] + (art === 'birke' ? '' : ' diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.8, 0.84, 0.9), uSchnee * smoothstep(0.55, 0.8, rausch(vWelt.yz * vec2(0.6, 2.0)) * 0.5 + vNorm.x * 0.5));'), loch: true })],
-                [laub, this.stoff({ map: bild[art], alphaTest: 0.42, side: THREE.DoubleSide, color: { kiefer: '#c9d2b4', fichte: '#c4cfc0', birke: '#ffffff' }[art] }, { ort: wind, loch: true, bild: art === 'birke' ? 'if (wuerfel(floor(vMapUv * 9.0) + floor(vWelt.xz * 0.7)) > uBelaubt) discard; diffuseColor.rgb *= uLaub;' : weiss })]];
+                [laub, this.stoff({ map: bild[art], alphaTest: 0.42, side: THREE.DoubleSide, color: { kiefer: '#f2f2d8', fichte: '#d3dccb', birke: '#ffffff' }[art] }, { ort: wind + ' vKrone = vec2(length(position.xz), position.y);', kopf: 'varying vec2 vKrone;', blatt: true, loch: true, bild: `diffuseColor.rgb *= mix(0.5, 1.2, smoothstep(0.1, 1.9, vKrone.x + ${art === 'fichte' ? 'vKrone.y * 0.13' : 'max(0.0, vKrone.y - 8.0) * 0.22'}));` + (art === 'birke' ? 'if (wuerfel(floor(vMapUv * 9.0) + floor(vWelt.xz * 0.7)) > uBelaubt) discard; diffuseColor.rgb *= uLaub;' : weiss) })]];
             for (const [g, s] of teile) {
-                // Blätter sollen von beiden Seiten gleich hell sein
-                if (s.map) { const alt = s.onBeforeCompile; s.onBeforeCompile = x => { alt(x); x.fragmentShader = x.fragmentShader.replace('#include <normal_fragment_begin>', 'vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;'); }; }
                 const netz = new THREE.InstancedMesh(g, s, orte.length);
                 orte.forEach((b, i) => netz.setMatrixAt(i, m.compose(V(b.x, hoehe(b.x, b.z) - 0.05, b.z), q.setFromAxisAngle(hoch, b.dreh), V(b.s, b.s * (0.92 + 0.16 * (i % 5) / 5), b.s))));
+                // Kein Baum hat genau die Farbe des nächsten
+                if (s.map) orte.forEach((b, i) => netz.setColorAt(i, hilf.setRGB(1 + 0.2 * Math.sin(i * 7.3), 1 + 0.12 * Math.sin(i * 4.1), 1 + 0.16 * Math.sin(i * 9.7)).multiplyScalar(0.92 + 0.16 * Math.sin(i * 2.9))));
                 netz.castShadow = fein;
                 netz.receiveShadow = !s.map && fein;
                 netz.frustumCulled = false;
@@ -385,10 +425,14 @@ export class Landschaft
         }
         // Findling, an dem das Rudel markiert, und ein paar kleinere Steine
         const kugel = new THREE.IcosahedronGeometry(1, 4).deleteAttribute('normal').deleteAttribute('uv'), stein = mergeVertices(kugel), p = stein.attributes.position;
-        for (let i = 0; i < p.count; i++) { const v = V(p.getX(i), p.getY(i), p.getZ(i)), f = 0.82 + 0.13 * Math.sin(v.x * 4 + 1) * Math.cos(v.y * 3 + v.z * 2.5) + 0.07 * Math.sin(v.z * 8 + v.y * 5); p.setXYZ(i, v.x * f, Math.max(-0.4, v.y * f), v.z * f); }
+        for (let i = 0; i < p.count; i++) { const v = V(p.getX(i), p.getY(i), p.getZ(i)), f = 0.82 - 0.16 * Math.abs(Math.sin(v.x * 2.6 + v.z * 1.7 + 0.6)) + 0.13 * Math.sin(v.x * 4 + 1) * Math.cos(v.y * 3 + v.z * 2.5) + 0.07 * Math.sin(v.z * 8 + v.y * 5); p.setXYZ(i, v.x * f, Math.max(-0.4, v.y * f), v.z * f); }
         stein.computeVertexNormals();
         const steine = [[MARKSTEIN.x, MARKSTEIN.z, 0.62, 0.5], [6.9, 5.2, 0.3, 0.2], [-7, -2.9, 0.2, 0.14], [9.5, -3.5, 0.5, 0.35], [18.5, -5, 0.7, 0.5], [11, -13, 0.8, 0.6], [-14, 3.5, 0.6, 0.4], [-19, -6, 0.9, 0.7], [BACH(-6) - 1.9, -6, 0.35, 0.25], [BACH(-2) + 1.8, -2, 0.5, 0.35], [BACH(-13) - 1.7, -13, 0.4, 0.3]];
-        const s = new THREE.InstancedMesh(stein, this.stoff({}, { bild: 'float s = rausch(vWelt.xz * 9.0 + vWelt.y * 7.0); diffuseColor.rgb = mix(vec3(0.27, 0.255, 0.24), vec3(0.43, 0.41, 0.38), s); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.17, 0.22, 0.08), smoothstep(0.45, 0.8, vNorm.y * 0.6 + rausch(vWelt.xz * 3.0) * 0.5) * 0.8); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.84, 0.88, 0.93), smoothstep(0.25, 0.6, vNorm.y) * uSchnee);' }), steine.length);
+        const s = new THREE.InstancedMesh(stein, this.stoff({}, { bild: `vec2 sp = vWelt.xz * 5.0 + vWelt.y * vec2(4.0, 5.5); float s = rausch(sp) * 0.45 + rausch(sp * 3.1) * 0.3 + rausch(sp * 9.0) * 0.25;
+            diffuseColor.rgb = mix(vec3(0.1, 0.098, 0.095), vec3(0.4, 0.38, 0.35), s) * (1.0 + 0.6 * (rausch(sp * 3.0) - rausch(sp * 3.0 + vec2(0.4, -0.3))));
+            diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.46, 0.47, 0.36), smoothstep(0.66, 0.72, rausch(sp * 1.6 + 20.0)) * 0.7);
+            diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.1, 0.14, 0.035) * (0.6 + 0.9 * rausch(sp * 12.0)), smoothstep(0.6, 0.95, vNorm.y * 0.6 + rausch(vWelt.xz * 3.0) * 0.5) * 0.8);
+            diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.84, 0.88, 0.93), smoothstep(0.25, 0.6, vNorm.y) * uSchnee);` }), steine.length);
         steine.forEach(([x, z, r, h], i) => s.setMatrixAt(i, m.compose(V(x, hoehe(x, z) + h * 0.25, z), q.setFromAxisAngle(hoch, i * 1.7), V(r, h * 1.3, r * 0.85))));
         s.castShadow = s.receiveShadow = true;
         this.szene.add(s);
@@ -403,12 +447,13 @@ export class Landschaft
         // Grasbüschel aus gebogenen Halmen
         const halme = [];
         for (let i = 0; i < 7; i++) {
-            const w = i * 0.9 + rnd(0, 0.5), h = rnd(0.55, 1), g = new THREE.PlaneGeometry(0.045, h, 1, 3).translate(0, h / 2, 0), p = g.attributes.position;
-            for (let k = 0; k < p.count; k++) { const t = p.getY(k) / h; p.setX(k, p.getX(k) * (1 - t * 0.85)); p.setZ(k, t * t * 0.32); }
-            g.rotateY(w).translate(Math.sin(w) * 0.05, 0, Math.cos(w) * 0.05);
-            for (let k = 0; k < p.count; k++) g.attributes.normal.setXYZ(k, 0, 1, 0);
-            halme.push(g);
+            const w = i * 2.4 + rnd(0, 0.5), h = rnd(0.55, 1), weg = 0.09 + 0.27 * Math.sqrt(i / 7), b = 0.034, bug = rnd(0.15, 0.4), g = new THREE.BufferGeometry();
+            g.setAttribute('position', new THREE.Float32BufferAttribute([-b, 0, 0, b, 0, 0, -b * 0.75, h * 0.55, bug * 0.3, b * 0.75, h * 0.55, bug * 0.3, 0, h, bug], 3));
+            g.setAttribute('normal', new THREE.Float32BufferAttribute(Array(5).fill([0, 1, 0]).flat(), 3));
+            g.setIndex([0, 1, 2, 2, 1, 3, 2, 3, 4]);
+            halme.push(g.rotateY(rnd(0, 6.28)).translate(Math.sin(w) * weg, 0, Math.cos(w) * weg));
         }
+        for (const g of halme) for (let k = 0; k < 5; k++) g.attributes.normal.setXYZ(k, 0, 1, 0);
         const gras = mergeGeometries(halme), m = new THREE.Matrix4(), q = new THREE.Quaternion(), hoch = V(0, 1, 0);
         const setze = (netz, n, ort) => {
             let i = 0;
@@ -419,28 +464,34 @@ export class Landschaft
             this.szene.add(netz);
             return netz;
         };
-        const verboten = (x, z) => (z < BAU.schnitt + 0.3 && z > -7.4 && x > BAU.links && x < BAU.rechts + 1.5) || Math.abs(x - BACH(z)) < 1.6 || Math.abs(z - STRASSE_Z) < 4.6 || Math.hypot(x + 5.6, (z + 3.6) * 1.2) < 2.6;
+        const verboten = (x, z) => (z < BAU.schnitt + 0.12 && z > BAU.schnitt - 0.04 && x > BAU.links && x < BAU.rechts) || (Math.abs(z - BAU.gang) < 0.75 && x > -9.4 && x < BAU.rechts + 1.6) || Math.abs(x - BACH(z)) < 1.6 || Math.abs(z - STRASSE_Z) < 4.6 || Math.hypot(x + 5.6, (z + 3.6) * 1.2) < 2.6;
         const grasstoff = this.stoff({ side: THREE.DoubleSide }, {
-            ort: 'transformed.y *= 1.0 - 0.72 * uSchnee; transformed.xz += position.y * position.y * vec2(0.1, 0.06) * (sin(uZeit * 1.6 + fuss.x * 0.7 + fuss.z * 0.5) + 0.5 * sin(uZeit * 3.7 + fuss.x * 2.0)); vHalm = position.y;',
-            kopf: 'varying float vHalm;', bild: 'diffuseColor.rgb = uGras * mix(0.35, 1.25, vHalm) * (0.75 + 0.5 * rausch(vWelt.xz * 0.8)); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.75, 0.78, 0.82), uSchnee * smoothstep(0.4, 1.0, vHalm) * 0.5);',
+            blatt: true,
+            ort: 'transformed.y *= 1.0 - 0.86 * uSchnee; transformed.xz += position.y * position.y * vec2(0.1, 0.06) * (sin(uZeit * 1.6 + fuss.x * 0.7 + fuss.z * 0.5) + 0.5 * sin(uZeit * 3.7 + fuss.x * 2.0)); vHalm = position.y;',
+            kopf: 'varying float vHalm;', bild: 'diffuseColor.rgb = wiese(vWelt.xz) * mix(0.42, 1.3, vHalm) * (0.8 + 0.4 * wuerfel(floor(vWelt.xz * 9.0))); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.75, 0.78, 0.82), uSchnee * smoothstep(0.4, 1.0, vHalm) * 0.5);',
         });
-        const alt = grasstoff.onBeforeCompile;
-        grasstoff.onBeforeCompile = x => { alt(x); x.fragmentShader = x.fragmentShader.replace('#include <normal_fragment_begin>', 'vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;'); };
-        this.gras = setze(new THREE.InstancedMesh(gras, grasstoff, 15000), 15000, () => {
+        this.gras = setze(new THREE.InstancedMesh(gras, grasstoff, 34000), 34000, () => {
             const wo = zufall(), r = Math.sqrt(zufall()), w = rnd(0, 6.28);
-            const [mx, mz, weite, s] = wo < 0.5 ? [0, 5, 17, 0.42] : wo < 0.6 ? [14, -8, 10, 0.42] : wo < 0.63 ? [-13, -8, 5.5, 0.4] : wo < 0.86 ? [JAGDWIESE.x, JAGDWIESE.z, 34, 0.62] : [WEIDE.x, WEIDE.z, 15, 0.3];
+            const [mx, mz, weite, s] = wo < 0.62 ? [0, 4, 18, 0.42] : wo < 0.7 ? [14, -8, 10, 0.42] : wo < 0.76 ? [-12, -7.6, 5, 0.4] : wo < 0.92 ? [JAGDWIESE.x, JAGDWIESE.z, 34, 0.62] : [WEIDE.x, WEIDE.z, 15, 0.3];
             const x = mx + Math.sin(w) * r * weite, z = mz + Math.cos(w) * r * weite;
             if (verboten(x, z)) return null;
             // In der Mitte der Lichtung liegt das Gras flach, dort lebt das Rudel
-            const niedrig = wo < 0.6 ? 0.4 + 0.55 * sanft(4, 12, Math.hypot(x - mx, z - mz)) : 1;
+            const niedrig = wo < 0.7 ? 0.36 + 0.5 * sanft(6, 16, Math.hypot(x - mx, z - mz)) * sanft(3, 7, Math.hypot(x + 11, z + 3)) : wo < 0.76 ? 0.55 : 1;
             return { x, z, s: s * niedrig * rnd(0.7, 1.4) };
         });
+        // Überhängendes Gras an der Kante des Baus
+        setze(new THREE.InstancedMesh(gras, grasstoff, 170), 170, () => { const x = rnd(BAU.links + 0.3, BAU.rechts - 1.3); return { x, z: BAU.schnitt - 0.03, s: rnd(0.2, 0.42) }; });
+        // Blumen stehen in Gruppen auf der Lichtung
+        const kopf = new THREE.CircleGeometry(0.018, 6).rotateX(-Math.PI / 2 + 0.5).translate(0, 0.25, 0), farben = ['#fff8ea', '#ffd84a', '#b79af0', '#fff8ea'], gruppen = Array.from({ length: 34 }, () => { const w = rnd(0, 6.28), r = rnd(4, 17); return [Math.sin(w) * r, 4 + Math.cos(w) * r]; });
+        this.blumen = setze(new THREE.InstancedMesh(mergeGeometries([kopf, kopf.clone().translate(0.13, 0.03, 0.06), kopf.clone().translate(-0.05, -0.04, 0.15)]), this.stoff({ side: THREE.DoubleSide }, { blatt: true, ort: 'transformed *= uBluete; transformed.xz += position.y * position.y * vec2(0.1, 0.06) * sin(uZeit * 1.6 + fuss.x * 0.7 + fuss.z * 0.5);' }), 900), 900, () => {
+            const g = gruppen[Math.floor(zufall() * gruppen.length)], x = g[0] + (zufall() + zufall() - 1) * 2.4, z = g[1] + (zufall() + zufall() - 1) * 2.4;
+            return verboten(x, z) || huegel(x, z) > 0 ? null : { x, z, s: rnd(0.7, 1.2) };
+        });
+        for (let i = 0; i < this.blumen.count; i++) { const p = this.blumen.instanceMatrix.array; this.blumen.setColorAt(i, hilf.set(farben[Math.floor(rausch2(p[i * 16 + 12], p[i * 16 + 14]) * 4)])); }
         // Farn, Heide und Blaubeeren im Wald
         const kreuz = [0, 1.05, 2.1].map(w => { const g = new THREE.PlaneGeometry(1.1, 0.8).translate(0, 0.38, 0).rotateX(-0.25).rotateY(w); for (let k = 0; k < 4; k++) g.attributes.normal.setXYZ(k, 0, 1, 0); return g; });
         const busch = (farbstart, bild, menge, groesse, winter) => {
-            const s = this.stoff({ map: this.bueschel(bild), alphaTest: 0.4, side: THREE.DoubleSide, color: farbstart }, { loch: true, ort: 'transformed.xz += position.y * 0.03 * sin(uZeit * 1.3 + fuss.xz);', bild: `if (${winter} > 0.0 && wuerfel(floor(vMapUv * 14.0)) < uSchnee * ${winter}) discard; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.82, 0.86, 0.92), uSchnee * smoothstep(0.35, 0.8, vMapUv.y) * 0.8);` });
-            const vor = s.onBeforeCompile;
-            s.onBeforeCompile = x => { vor(x); x.fragmentShader = x.fragmentShader.replace('#include <normal_fragment_begin>', 'vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;'); };
+            const s = this.stoff({ map: this.bueschel(bild), alphaTest: 0.4, side: THREE.DoubleSide, color: farbstart }, { loch: true, blatt: true, ort: 'transformed.xz += position.y * 0.03 * sin(uZeit * 1.3 + fuss.xz);', bild: `if (${winter} > 0.0 && wuerfel(floor(vMapUv * 14.0)) < uSchnee * ${winter}) discard; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.82, 0.86, 0.92), uSchnee * smoothstep(0.35, 0.8, vMapUv.y) * 0.8);` });
             return setze(new THREE.InstancedMesh(mergeGeometries(kreuz.map(g => g.clone())), s, menge), menge, () => {
                 const b = BAEUME[Math.floor(zufall() * 420)], w = rnd(0, 6.28), r = rnd(0.5, 2.8), x = b.x + Math.sin(w) * r, z = b.z + Math.cos(w) * r;
                 if (verboten(x, z) || Math.hypot(x, z - 2) < 10 || Math.hypot(x - 14, z + 8) < 6.5 || Math.hypot(x + 3.5, z + 1) < 6 || huegel(x, z) > 0) return null;
@@ -450,6 +501,7 @@ export class Landschaft
         this.buesche = [busch('#5f7a35', 'farn', 700, 1, 0.75), busch('#46592a', 'blatt', 900, 0.62, 0.3), busch('#8a5a78', 'blatt', 260, 0.45, 0.2)];
         for (const b of this.buesche) b.userData.voll = b.count;
         this.gras.userData.voll = this.gras.count;
+        this.blumen.userData.voll = this.blumen.count;
     }
 
     bach()
@@ -617,6 +669,10 @@ export class Landschaft
         farbe(JAHR.laub, tag, u.uLaub.value);
         u.uGrau.value = Math.max(0, jetzt.stern - 0.12) * 0.75;
         u.uBelaubt.value = verlauf([[1, 0], [96, 0], [128, 1], [285, 1], [318, 0], [366, 0]], tag);
+        u.uBluete.value = verlauf([[1, 0], [105, 0], [135, 1], [225, 1], [265, 0], [366, 0]], tag);
+        u.uHerbst.value = verlauf([[1, 0.3], [90, 0.1], [130, 0], [255, 0], [295, 1], [330, 0.8], [366, 0.3]], tag);
+        u.uSonne.value.copy(jetzt.sonne);
+        u.uSonnenlicht.value.copy(jetzt.licht).multiplyScalar(jetzt.staerke);
         this.himmelsstoff.uniforms.stern.value = jetzt.stern;
         this.himmelsstoff.uniforms.glut.value = jetzt.glut;
         this.kuppel.position.copy(kamera.position);
@@ -667,7 +723,7 @@ export class Landschaft
     /** Weniger Pflanzen und Schatten für schwächere Rechner */
     spare(stufe)
     {
-        for (const x of [this.gras, ...this.buesche]) x.count = Math.floor(x.userData.voll * [1, 0.6, 0.4, 0.3][stufe]);
+        for (const x of [this.gras, ...this.buesche, this.blumen]) x.count = Math.floor(x.userData.voll * [1, 0.6, 0.4, 0.3][stufe]);
         if (stufe === 2) { this.sonne.shadow.mapSize.set(1024, 1024); this.sonne.shadow.map?.dispose(); this.sonne.shadow.map = null; }
         if (stufe === 3) this.sonne.castShadow = false;
     }

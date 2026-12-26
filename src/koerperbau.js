@@ -317,7 +317,9 @@ function fellshader(s)
                 if (vSchale > 0.0 && (vSchale > h * (0.72 + 0.5 * grob) || kahl > 0.5)) discard;
                 diffuseColor.rgb *= mix(0.5, 1.22, sqrt(vSchale)) * (0.84 + 0.32 * h) * (0.86 + 0.28 * grob);
                 diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.27, 0.19, 0.17) * (0.8 + 0.4 * grob), kahl * 0.85);
-            }`);
+            }`)
+        // Helles Fell am Umriss, so hebt sich das Tier auch im Schatten ab
+        .replace('#include <opaque_fragment>', 'outgoingLight *= 1.3 + 1.5 * pow(1.0 - abs(dot(normal, normalize(vViewPosition))), 2.5);\n#include <opaque_fragment>');
 }
 
 export { smooth, uZeit, zufallsquelle };
