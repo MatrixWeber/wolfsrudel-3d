@@ -2,6 +2,11 @@
 @import '@fontsource/vollkorn/latin-500-italic.css';
 @import '@fontsource/atkinson-hyperlegible/latin-400.css';
 @import '@fontsource/atkinson-hyperlegible/latin-700.css';
+@import '@fontsource/vollkorn/cyrillic-600.css';
+@import '@fontsource/vollkorn/cyrillic-500-italic.css';
+/* Atkinson kennt kein Kyrillisch, das liefert Nunito. */
+@font-face { font-family: 'Atkinson Hyperlegible'; src: url('@fontsource/nunito/files/nunito-cyrillic-400-normal.woff2') format('woff2'); font-weight: 400; unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116; }
+@font-face { font-family: 'Atkinson Hyperlegible'; src: url('@fontsource/nunito/files/nunito-cyrillic-700-normal.woff2') format('woff2'); font-weight: 700; unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116; }
 
 :root {
     --nacht: #10191a;
@@ -22,6 +27,8 @@ body { color: var(--papier); font: 16px/1.45 'Atkinson Hyperlegible', sans-serif
 h1, h2, h3 { font-family: Vollkorn, serif; font-weight: 600; line-height: 1.12; text-wrap: balance; }
 #bild { position: fixed; inset: 0; width: 100%; height: 100%; display: block; outline: none; cursor: grab; touch-action: none; }
 #bild:active { cursor: grabbing; }
+/* Dunkler Bildrand, lenkt den Blick zur Mitte. Liegt unter allen Tafeln. */
+body::before { content: ''; position: fixed; inset: 0; pointer-events: none; background: radial-gradient(ellipse at 50% 45%, transparent 55%, rgb(8 12 18 / 42%)); }
 #bild.wolf { cursor: pointer; }
 #blende { position: fixed; inset: 0; background: #070c0d; opacity: 0; pointer-events: none; }
 
@@ -36,6 +43,13 @@ button:disabled { opacity: 0.45; cursor: default; background: none; }
 .gruppe button:first-child { border-radius: 3px 0 0 3px; margin-left: 0; }
 .gruppe button:last-child { border-radius: 0 3px 3px 0; }
 .gruppe button[aria-pressed='true'] { background: var(--papier); color: var(--nacht); font-weight: 700; }
+
+.sprachen { display: flex; gap: 2px; }
+.sprachen button { min-width: 36px; padding: 4px 6px; font-size: 14px; font-weight: 700; }
+#oben .sprachen button:not([aria-pressed='true']) { background: var(--tafel); }
+#oben .sprachen button[aria-pressed='true'] { background: var(--papier); color: var(--nacht); }
+#start .sprachen { justify-content: flex-end; margin: -14px -12px 12px 0; }
+#start .sprachen button[aria-pressed='true'] { background: var(--nacht); color: var(--papier); }
 
 #kopf { position: fixed; left: var(--rand); top: 14px; display: flex; align-items: center; gap: 18px; }
 #kopf h1 { font-size: 34px; letter-spacing: -0.01em; text-shadow: 0 1px 12px rgb(0 0 0 / 0.6); }
@@ -144,9 +158,10 @@ dialog details { border-top: 1px solid rgb(16 25 26 / 0.2); padding: 12px 0; }
 dialog summary { cursor: pointer; font: 600 20px Vollkorn, serif; }
 dialog details p { margin-top: 8px; }
 
-body.regie :is(#stammbaum, #karte, #oben, #kopf, #meldungen, #leiste), body.kapitel :is(#stammbaum, #karte, #oben, #kopf, #meldungen, #leiste) { display: none; }
+body.regie :is(#stammbaum, #karte, #oben > :not(.sprachen), #kopf, #meldungen, #leiste), body.kapitel :is(#stammbaum, #karte, #oben > :not(.sprachen), #kopf, #meldungen, #leiste) { display: none; }
 body.regie:not(.kapitel) { --fuss: 24px !important; }
 body.kapitel #regieEnde { display: none; }
+body:is(.regie, .kapitel) #oben { top: 14px; }
 
 @media (max-width: 1450px) { #spruenge button { padding-inline: 3px; } #spruenge button:first-child { translate: -16px 0; } #spruenge button:first-child::before { left: 16px; } }
 @media (max-width: 1150px) {
@@ -163,10 +178,23 @@ body.kapitel #regieEnde { display: none; }
 @media (max-width: 700px) {
     #oben { top: 60px; }
     #stammbaum { display: none; }
-    #karte { left: var(--rand); width: auto; top: auto; bottom: calc(var(--fuss) + 8px); max-height: 42vh; }
-    #meldungen { top: 160px; width: calc(100vw - 24px); }
+    #karte { left: var(--rand); width: auto; top: auto; bottom: calc(var(--fuss) + 8px); max-height: 34vh; }
+    #meldungen { top: 250px; width: calc(100vw - 24px); }
+    #oben button { padding-inline: 9px; }
+    #taten { gap: 6px; }
+    #taten button { padding-inline: 10px; }
+    #zeit { grid-template-columns: 1fr; }
+    #jahr { height: 72px; }
+    #spruenge button:nth-child(even) { top: 40px; }
+    #spruenge button:nth-child(even)::before { top: -30px; height: 32px; }
+    #kapitel div { flex-wrap: wrap; }
+    #kapitel button { padding-inline: 10px; }
+    #untertitel { padding: 11px 14px; gap: 10px; }
+    #untertitel p { font-size: 17px; }
     [popover] { width: calc(100vw - 24px); }
-    #kopf h1 { font-size: 26px; }
+    #kopf { gap: 10px; }
+    #kopf h1 { font-size: 22px; }
+    #kopf button { padding-inline: 10px; }
     dialog { padding: 24px 22px; }
     dialog h2 { font-size: 28px; }
 }

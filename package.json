@@ -10,6 +10,7 @@
   },
   "dependencies": {
     "@fontsource/atkinson-hyperlegible": "^6.0.0",
+    "@fontsource/nunito": "^6.0.0",
     "@fontsource/vollkorn": "^5.0.0",
     "three": "^0.188.0"
   },

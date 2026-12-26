@@ -122,7 +122,7 @@ describe('Ereignisse', () => {
             sicher.schuetzeHerde();
             lauf(offen, 120);
             lauf(sicher, 120);
-            expect(offen.meldungen.some(m => m.text.includes('gerissen'))).toBe(true);
+            expect(offen.meldungen.some(m => [m.text].flat()[0].includes('gerissen'))).toBe(true);
             if (sicher.ereignisse.schafe) expect(sicher.ereignisse.schafe.gerissen).toBe(0);
         }
     });

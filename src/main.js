@@ -4,11 +4,12 @@ import { GESTEN, Rudelleben } from './verhalten.js';
 import { KAPITEL, starteKapitel } from './leben.js';
 import { Szene } from './szene.js';
 import { heule, setzeStumm, still } from './klang.js';
+import { aktuelleSprache, dauer, nenne, setzeSprache, SPRACHEN, t } from './sprache.js';
+import { TEXTE } from './texte.js';
 import { Vector3 } from 'three';
 
 const $ = s => document.querySelector(s);
 const TAG_SEKUNDEN = 2;
-const MONATE = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
 const URSACHE = { schwaeche: 'Schwäche', krankheit: 'Krankheit', hunger: 'Hunger', verkehr: 'Autounfall', abschuss: 'illegaler Abschuss', alter: 'Altersschwäche', kampf: 'Kampf mit fremden Wölfen', raeude: 'Räude' };
 const leinwand = $('#bild'), szene = new Szene(leinwand);
 
@@ -17,8 +18,11 @@ let kapitel = null, kapitelPause = false, heulte = false, tageszeit = 'daemmerun
 
 const zeige = () => kapitel === null ? leben : szene.kapitelleben;
 const dialogOffen = () => Boolean($('dialog[open]'));
-const monatTag = tag => { const d = new Date(2023, 0, tag); return [d.getDate(), MONATE[d.getMonth()]]; };
-const alterText = tage => tage < 14 ? `${tage} ${tage === 1 ? 'Tag' : 'Tage'}` : tage < 90 ? `${Math.floor(tage / 7)} Wochen` : tage < 730 ? `${Math.floor(tage / 30.42)} Monate` : `${Math.floor(tage / 365)} Jahre`;
+const datum = tag => new Date(2023, 0, tag).toLocaleDateString(aktuelleSprache(), { day: 'numeric', month: 'long' });
+const alterText = tage => tage < 14 ? dauer(tage, 'day') : tage < 90 ? dauer(Math.floor(tage / 7), 'week') : tage < 730 ? dauer(Math.floor(tage / 30.42), 'month') : dauer(Math.floor(tage / 365), 'year');
+
+/** Beschriftet ein Element und merkt sich den deutschen Satz für einen späteren Sprachwechsel. */
+function setze(e, satz, werte) { e.satz = satz; e.werte = werte; e.innerHTML = t(satz, werte); }
 
 /** Zeigt das Rudel dort, wo es gerade lebt. */
 const uebersicht = () => leben.zentrum === SOMMERPLATZ ? szene.zeigeOrt(SOMMERPLATZ, 12) : szene.zeigeUebersicht();
@@ -47,7 +51,8 @@ function knopf(w)
     const v = w.verbleib, b = document.createElement('button');
     b.className = `kind${v ? ' fort' : ''}`;
     b.dataset.id = w.id;
-    b.innerHTML = `${kopf(w)}${w.name}<small>${v ? v.art === 'tot' ? 'gestorben' : 'abgewandert' : w.eltern ? w.geschlecht === 'w' ? 'Mutter' : 'Vater' : ''}</small>`;
+    const rolle = v ? v.art === 'tot' ? 'gestorben' : 'abgewandert' : w.eltern ? w.geschlecht === 'w' ? 'Mutter' : 'Vater' : '';
+    b.innerHTML = `${kopf(w)}${nenne(w.name)}<small>${rolle && t(rolle, w)}</small>`;
     b.setAttribute('aria-pressed', auswahl?.wolf === w);
     b.onclick = () => waehle(w, !v);
     return b;
@@ -62,12 +67,12 @@ function zeichneBaum()
     // Fehlt ein Elternteil, bleibt der letzte an seinem Platz blass sichtbar
     for (const g of ['w', 'm']) { const w = rudel.alle.findLast(x => x.eltern && x.geschlecht === g && !x.verbleib) ?? rudel.alle.findLast(x => x.eltern && x.geschlecht === g); paar.append(knopf(w)); }
     const wuerfe = Map.groupBy(rudel.alle.filter(w => w.mutter !== null), w => w.geboren);
-    const letzte = [...wuerfe].sort((a, b) => a[0] - b[0]).filter(([t, l]) => rudel.zeit - t < 365 || l.some(w => !w.verbleib)).slice(-3);
+    const letzte = [...wuerfe].sort((a, b) => a[0] - b[0]).filter(([geboren, l]) => rudel.zeit - geboren < 365 || l.some(w => !w.verbleib)).slice(-3);
     const fokus = document.activeElement?.closest?.('#baum')?.querySelector(':focus')?.dataset.id;
-    $('#baum').replaceChildren(paar, ...letzte.map(([t, liste]) => {
+    $('#baum').replaceChildren(paar, ...letzte.map(([geboren, liste]) => {
         const d = document.createElement('div'), h = document.createElement('h3'), r = document.createElement('div');
         d.className = 'wurf';
-        h.textContent = rudel.zeit - t < 365 ? 'Welpen' : rudel.zeit - t < 730 ? 'Jährlinge' : 'Erwachsene Kinder';
+        h.textContent = t(rudel.zeit - geboren < 365 ? 'Welpen' : rudel.zeit - geboren < 730 ? 'Jährlinge' : 'Erwachsene Kinder');
         r.append(...liste.map(knopf));
         d.append(h, r);
         return d;
@@ -76,7 +81,7 @@ function zeichneBaum()
 }
 
 const ROLLE = {
-    eltern: w => `${w.geschlecht === 'w' ? 'Mutter' : 'Vater'} des Rudels`,
+    eltern: w => w.geschlecht === 'w' ? 'Mutter des Rudels' : 'Vater des Rudels',
     welpe: () => 'Welpe', jaehrling: () => 'Jährling', erwachsen: w => w.geschlecht === 'w' ? 'Erwachsene Tochter' : 'Erwachsener Sohn',
 };
 const ERKLAERUNG = {
@@ -102,17 +107,18 @@ function zeichneKarte()
     const karte = $('#karte');
     if (karte.dataset.id !== `${w.id}${v?.art}`) {
         karte.dataset.id = `${w.id}${v?.art}`;
-        karte.innerHTML = `<button class="zu" aria-label="Karte schließen">×</button><h2>${w.name}</h2><p class="rolle"></p><p class="tut"></p><dl><dt>Alter</dt><dd class="alter"></dd><dt>Eltern</dt><dd>${w.mutter ? `${name(w.mutter)} und ${name(w.vater)}` : 'aus einem anderen Rudel'}</dd><dt class="kr" hidden>Fell</dt><dd class="kr" hidden>kahle Stellen durch Räude</dd></dl><p class="info"></p>${v ? '' : '<div class="knoepfe"><button class="folgen"></button></div>'}`;
+        karte.innerHTML = `<button class="zu" aria-label="${t('Karte schließen')}">×</button><h2>${nenne(w.name)}</h2><p class="rolle"></p><p class="tut"></p><dl><dt>${t('Alter')}</dt><dd class="alter"></dd><dt>${t('Eltern')}</dt><dd>${w.mutter ? t('{a} und {b}', { a: name(w.mutter), b: name(w.vater) }) : t('aus einem anderen Rudel')}</dd><dt class="kr" hidden>${t('Fell')}</dt><dd class="kr" hidden>${t('kahle Stellen durch Räude')}</dd></dl><p class="info"></p>${v ? '' : '<div class="knoepfe"><button class="folgen"></button></div>'}`;
         karte.querySelector('.zu').onclick = () => waehle(null);
         const f = karte.querySelector('.folgen');
         if (f) f.onclick = () => szene.folge(szene.folgt ? null : auswahl.k);
     }
-    const setze = (s, t) => { const e = karte.querySelector(s); if (e && e.textContent !== t) e.textContent = t; };
-    setze('.rolle', ROLLE[art](w));
-    setze('.alter', alterText(tage));
-    setze('.info', ERKLAERUNG[art]);
-    setze('.tut', v ? v.art === 'tot' ? `Gestorben${URSACHE[v.ursache] ? `. Ursache: ${URSACHE[v.ursache]}` : ''}` : 'Ist abgewandert und sucht ein eigenes Revier' : `${w.name} ${k?.status ?? 'ruht'}`);
-    setze('.folgen', szene.folgt ? 'Nicht mehr folgen' : 'Folgen');
+    const zeile = (s, text) => { const e = karte.querySelector(s); if (e && e.textContent !== text) e.textContent = text; };
+    zeile('.rolle', t(ROLLE[art](w), w));
+    zeile('.alter', alterText(tage));
+    zeile('.info', t(ERKLAERUNG[art]));
+    const ursache = URSACHE[v?.ursache];
+    zeile('.tut', v ? v.art === 'tot' ? t(ursache ? 'Gestorben. Ursache: {ursache}' : 'Gestorben', { ursache, geschlecht: w.geschlecht }) : t('Ist abgewandert und sucht ein eigenes Revier', w) : `${nenne(w.name)} ${t(k?.status ?? 'ruht')}`);
+    zeile('.folgen', t(szene.folgt ? 'Nicht mehr folgen' : 'Folgen'));
     for (const e of karte.querySelectorAll('.kr')) e.hidden = w.raeude < 0.25;
 }
 
@@ -130,26 +136,33 @@ function nachSchritt(sprung = false)
         zeichneKarte();
     }
     zeichneBaum();
-    const [t, m] = monatTag(rudel.tag);
-    $('#datum').innerHTML = `${t}. ${m}<small>Jahr ${rudel.jahr}, ${rudel.woelfe.length} ${rudel.woelfe.length === 1 ? 'Wolf' : 'Wölfe'}</small>`;
+    zeichneDatum();
     $('#zeiger').style.left = `${(rudel.tag - 1) / 3.65}%`;
     if ($('#ereigniswahl').matches(':popover-open')) zeichneEreignisse();
     if (rudel.ende && !dialogOffen()) {
-        const wer = rudel.alle.filter(w => w.eltern && w.verbleib).sort((a, b) => a.verbleib.zeit - b.verbleib.zeit).slice(-2).map(w => w.name);
-        $('#endetext').textContent = rudel.ende === 'beide' ? `${wer.join(' und ')} sind tot. Ohne die Eltern hält die Familie nicht zusammen.` : `${wer.at(-1)} ist tot, und bis zur Paarungszeit kam kein neuer Partner. Ohne Elternpaar hält die Familie nicht zusammen.`;
+        const [a, b] = rudel.alle.filter(w => w.eltern && w.verbleib).sort((a, b) => a.verbleib.zeit - b.verbleib.zeit).slice(-2);
+        if (rudel.ende === 'beide') setze($('#endetext'), '{a} und {b} sind tot. Ohne die Eltern hält die Familie nicht zusammen.', { a: a.name, b: b.name });
+        else setze($('#endetext'), '{name} ist tot, und bis zur Paarungszeit kam kein neuer Partner. Ohne Elternpaar hält die Familie nicht zusammen.', b ?? a);
         $('#ereigniswahl').hidePopover();
         $('#endedialog').showModal();
     }
 }
+function zeichneDatum()
+{
+    const zahl = rudel.woelfe.length;
+    $('#datum').innerHTML = `${datum(rudel.tag)}<small>${t(zahl === 1 ? 'Jahr {jahr}, 1 Wolf' : 'Jahr {jahr}, {zahl} Wölfe', { jahr: rudel.jahr, zahl })}</small>`;
+}
 function melde({ zeit, text, art })
 {
-    const p = document.createElement('p'), [t, m] = monatTag(zeit % 365 + 1);
+    const p = document.createElement('p'), b = document.createElement('b'), s = document.createElement('span');
     p.className = art;
-    p.innerHTML = `<b>${t}. ${m}</b>`;
-    p.append(text);
+    b.tag = zeit % 365 + 1;
+    b.textContent = datum(b.tag);
+    setze(s, text);
+    p.append(b, s);
     $('#meldungen').append(p);
     while ($('#meldungen').children.length > 3) $('#meldungen').firstChild.remove();
-    setTimeout(() => { p.classList.add('weg'); setTimeout(() => p.remove(), 700); }, 8000 + text.length * 40);
+    setTimeout(() => { p.classList.add('weg'); setTimeout(() => p.remove(), 700); }, 8000 + s.textContent.length * 40);
 }
 function setzeTempo(t)
 {
@@ -165,7 +178,7 @@ for (const b of $('#tempo').children) b.onclick = () => setzeTempo(Number(b.data
 for (const b of $('#tageszeit').children) b.onclick = () => setzeTageszeit(b.dataset.zeit);
 for (const [art, tag] of Object.entries(SPRUENGE)) {
     const b = document.createElement('button');
-    b.textContent = { winter: 'Winter', paarung: 'Paarungszeit', geburt: 'Geburt', sommer: 'Sommerplatz', herbst: 'Herbst' }[art];
+    setze(b, { winter: 'Winter', paarung: 'Paarungszeit', geburt: 'Geburt', sommer: 'Sommerplatz', herbst: 'Herbst' }[art]);
     b.style.left = `${(tag - 1) / 3.65}%`;
     b.onclick = () => {
         rudel.bis(tag);
@@ -188,7 +201,7 @@ $('#regieEnde').onclick = () => leben.beendeRegie();
 $('#uebersicht').onclick = () => { waehle(null); uebersicht(); };
 for (const [art, { name }] of Object.entries(GESTEN)) {
     const b = document.createElement('button');
-    b.textContent = name;
+    setze(b, name);
     b.onclick = () => {
         $('#gestenwahl').hidePopover();
         if (!leben.starteGeste(art, auswahl?.k)) melde({ zeit: rudel.zeit, text: 'Dafür braucht es zwei wache Wölfe.', art: '' });
@@ -215,8 +228,8 @@ function zeichneEreignisse()
     const fall = (name, text, knoepfe, hilfe) => {
         const d = document.createElement('div'), k = document.createElement('div');
         d.className = 'fall';
-        d.innerHTML = `<h3>${name}</h3><p>${text}</p>`;
-        const mach = ([t, los]) => { const b = document.createElement('button'); b.textContent = t; b.onclick = los; return b; };
+        d.innerHTML = `<h3>${t(name)}</h3><p>${t(text)}</p>`;
+        const mach = ([satz, los]) => { const b = document.createElement('button'); b.textContent = t(satz); b.onclick = los; return b; };
         k.append(...knoepfe.map(mach));
         d.firstChild.after(k);
         if (hilfe) { const b = mach(hilfe); b.className = 'hilfe'; d.append(b); }
@@ -226,11 +239,11 @@ function zeichneEreignisse()
         const an = e[art];
         let text = FALL[art], hilfe = null;
         if (art === 'strasse' && an) { text = an.bruecke ? 'Die Grünbrücke führt Wölfe und Wild sicher über die Straße.' : text; if (!an.bruecke) hilfe = ['Grünbrücke bauen', () => { rudel.baueBruecke(); nachSchritt(); ORT.strasse(); }]; }
-        if (art === 'schafe' && an) { text = `${an.herde} Schafe auf der Weide, ${an.gerissen} gerissen. ${an.schutz ? 'Zaun und Hunde schützen die Herde.' : 'Die Herde ist ungeschützt.'}`; if (!an.schutz) hilfe = ['Elektrozaun und Herdenschutzhunde', () => { rudel.schuetzeHerde(); nachSchritt(); ORT.schafe(); }]; }
+        if (art === 'schafe' && an) { text = [an.schutz ? '{herde} Schafe auf der Weide, {gerissen} gerissen. Zaun und Hunde schützen die Herde.' : '{herde} Schafe auf der Weide, {gerissen} gerissen. Die Herde ist ungeschützt.', an]; if (!an.schutz) hilfe = ['Elektrozaun und Herdenschutzhunde', () => { rudel.schuetzeHerde(); nachSchritt(); ORT.schafe(); }]; }
         const knoepfe = an ? ORT[art] ? [['Ansehen', () => { waehle(null); ORT[art](); }], ['Beenden', () => { rudel.beende(art); nachSchritt(); }]] : [['Beenden', () => { rudel.beende(art); nachSchritt(); }]] : [['Auslösen', () => ausloesen(art)]];
         fall(name, text, knoepfe, hilfe);
     }
-    fall('Ein Elternteil stirbt', 'Findet der andere bis zur Paarungszeit einen neuen Partner, besteht das Rudel weiter.', rudel.eltern.map(w => [w.name, () => { $('#ereigniswahl').hidePopover(); rudel.stirbt(w, 'ereignis'); nachSchritt(); }]));
+    fall('Ein Elternteil stirbt', 'Findet der andere bis zur Paarungszeit einen neuen Partner, besteht das Rudel weiter.', rudel.eltern.map(w => [nenne(w.name), () => { $('#ereigniswahl').hidePopover(); rudel.stirbt(w, 'ereignis'); nachSchritt(); }]));
     const kinder = [...document.querySelectorAll('#ereigniswahl .liste button')], fokus = kinder.indexOf(document.activeElement);
     const stand = JSON.stringify(e, (k, v) => k === 'rest' ? undefined : v) + rudel.eltern.map(w => w.id);
     if ($('#ereigniswahl').dataset.stand === stand) return;
@@ -243,8 +256,10 @@ $('#ereigniswahl').addEventListener('beforetoggle', zeichneEreignisse);
 // --- Runas Leben ---
 
 for (const [i, k] of KAPITEL.entries()) {
-    const li = document.createElement('li'), b = document.createElement('button');
-    b.innerHTML = `${k.name}<small>${k.text}</small>`;
+    const li = document.createElement('li'), b = document.createElement('button'), titel = document.createElement('span'), alter = document.createElement('small');
+    setze(titel, k.name);
+    setze(alter, k.text);
+    b.append(titel, alter);
     b.onclick = () => zeigeKapitel(i);
     li.append(b);
     $('#kapitel ol').append(li);
@@ -261,8 +276,8 @@ function zeigeKapitel(n)
     szene.sprung = true;
     [...$('#kapitel ol').children].forEach((li, i) => { li.className = i < n ? 'war' : ''; li.firstChild.toggleAttribute('aria-current', i === n); });
     $('#kapitelZurueck').disabled = n === 0;
-    $('#kapitelVor').textContent = n === KAPITEL.length - 1 ? 'Abschluss' : 'Weiter';
-    $('#kapitelPause').textContent = 'Pause';
+    setze($('#kapitelVor'), n === KAPITEL.length - 1 ? 'Abschluss' : 'Weiter');
+    setze($('#kapitelPause'), 'Pause');
     $('#kapitel').hidden = false;
     document.body.classList.add('kapitel');
 }
@@ -280,14 +295,15 @@ $('#leben').onclick = () => zeigeKapitel(0);
 $('#kapitelVor').onclick = kapitelWeiter;
 $('#kapitelZurueck').onclick = () => zeigeKapitel(kapitel - 1);
 $('#kapitelEnde').onclick = kapitelSchluss;
-$('#kapitelPause').onclick = () => { kapitelPause = !kapitelPause; $('#kapitelPause').textContent = kapitelPause ? 'Fortsetzen' : 'Pause'; };
+$('#kapitelPause').onclick = () => { kapitelPause = !kapitelPause; setze($('#kapitelPause'), kapitelPause ? 'Fortsetzen' : 'Pause'); };
 $('#lebensdialog').onclose = e => { const nochmal = e.target.returnValue === 'nochmal'; e.target.returnValue = ''; if (nochmal) zeigeKapitel(0); else kapitelSchluss(); };
 
 // --- Dialoge und Eingaben ---
 
 $('#chef').onclick = () => {
     const [a, b] = rudel.eltern;
-    $('#cheftext').textContent = b ? `${a.name} und ${b.name} führen dieses Rudel. Nicht, weil sie alle anderen besiegt haben, sondern weil die anderen ihre Kinder sind.` : `${a.name} führt dieses Rudel gerade allein. Nicht durch Kampf, sondern als ${a.geschlecht === 'w' ? 'Mutter' : 'Vater'}.`;
+    if (b) setze($('#cheftext'), '{a} und {b} führen dieses Rudel. Nicht, weil sie alle anderen besiegt haben, sondern weil die anderen ihre Kinder sind.', { a: a.name, b: b.name });
+    else setze($('#cheftext'), '{name} führt dieses Rudel gerade allein. Nicht durch Kampf, sondern als [Vater|Mutter].', a);
     $('#chefdialog').showModal();
 };
 $('#wissen').onclick = () => $('#wissensdialog').showModal();
@@ -297,7 +313,7 @@ $('#start').onclose = e => { if (e.target.returnValue === 'leben') zeigeKapitel(
 $('#ton').onclick = () => {
     const aus = $('#ton').getAttribute('aria-pressed') !== 'true';
     $('#ton').setAttribute('aria-pressed', aus);
-    $('#ton').textContent = aus ? 'Ton: aus' : 'Ton: an';
+    setze($('#ton'), aus ? 'Ton: aus' : 'Ton: an');
     setzeStumm(aus);
 };
 
@@ -330,6 +346,35 @@ const leisten = new ResizeObserver(() => document.documentElement.style.setPrope
 leisten.observe($('#leiste'));
 leisten.observe($('#kapitel'));
 
+// --- Sprachen ---
+
+for (const e of document.querySelectorAll('body *')) {
+    if (e.innerHTML in TEXTE) e.satz = e.innerHTML;
+    if (e.ariaLabel in TEXTE) e.ariaSatz = e.ariaLabel;
+}
+for (const gruppe of document.querySelectorAll('.sprachen')) for (const [kuerzel, name] of Object.entries(SPRACHEN)) {
+    const b = document.createElement('button');
+    Object.assign(b, { type: 'button', textContent: kuerzel.toUpperCase(), title: name, ariaLabel: name, lang: kuerzel });
+    b.onclick = () => { setzeSprache(kuerzel); uebersetzeSeite(); };
+    gruppe.append(b);
+}
+function uebersetzeSeite()
+{
+    document.documentElement.lang = aktuelleSprache();
+    document.title = t('Wolfsrudel 3D: Familie statt Alpha');
+    for (const e of document.querySelectorAll('body *')) {
+        if (e.satz) setze(e, e.satz, e.werte);
+        if (e.ariaSatz) e.ariaLabel = t(e.ariaSatz);
+    }
+    for (const b of document.querySelectorAll('#meldungen b')) b.textContent = datum(b.tag);
+    for (const b of document.querySelectorAll('.sprachen button')) b.setAttribute('aria-pressed', b.lang === aktuelleSprache());
+    baumstand = $('#karte').dataset.id = $('#ereigniswahl').dataset.stand = '';
+    zeichneBaum();
+    zeichneDatum();
+    zeichneEreignisse();
+    if (auswahl) zeichneKarte();
+}
+
 // --- Hauptschleife ---
 
 let vorher = performance.now(), kartenuhr = 0;
@@ -354,13 +399,14 @@ function bild(jetzt)
     const inRegie = Boolean(l.regie);
     document.body.classList.toggle('regie', inRegie);
     $('#untertitel').hidden = !inRegie || !l.text;
-    if (inRegie && $('#untertitel p').textContent !== l.text) $('#untertitel p').textContent = l.text;
+    if (inRegie && $('#untertitel p').satz !== l.text) setze($('#untertitel p'), l.text);
     $('#blende').style.opacity = l.blende;
     if (auswahl && (kartenuhr += dt) > 0.4) { kartenuhr = 0; zeichneKarte(); }
     szene.zeichne(l, still_ ? 0 : dt, inRegie ? null : auswahl?.k);
 }
 
 neuesRudel();
+uebersetzeSeite();
 setzeTempo(1);
 setzeTageszeit('daemmerung');
 $('#start').showModal();

@@ -8,11 +8,11 @@ const winkeldiff = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
 const punkt = (o, r, w) => ({ x: o.x + Math.sin(w) * r, z: o.z + Math.cos(w) * r });
 
 export const GESTEN = {
-    begruessen: { name: 'Begrüßen', text: (a, b) => `${a} begrüßt ${b}: geduckt, mit angelegten Ohren und wedelnder Rute. Junge Wölfe stupsen dabei die Schnauze der Älteren an, so wie sie als Welpen um Futter gebettelt haben.` },
-    spiel: { name: 'Zum Spielen auffordern', text: (a, b) => `${a} geht vorn tief und streckt das Hinterteil hoch. Das heißt für ${b}: Was jetzt kommt, ist Spiel und nicht ernst gemeint.` },
-    drohen: { name: 'Drohen', text: (a, b) => `${a} stellt das Nackenfell auf und zeigt die Zähne, ${b} weicht aus. Drohen ersetzt den Kampf: Meist reicht das Zeichen, und niemand wird verletzt.` },
-    beschwichtigen: { name: 'Beschwichtigen', text: (a, b) => `${a} legt sich auf den Rücken und klemmt die Rute ein. Damit sagt der Wolf zu ${b}: Ich will keinen Streit.` },
-    markieren: { name: 'Markieren', text: (a, b) => `${a} hinterlässt eine Duftmarke, ${b} liest sie mit der Nase. Vor allem die Eltern markieren. Fremde riechen daran, dass dieses Revier besetzt ist.` },
+    begruessen: { name: 'Begrüßen', text: '{a} begrüßt {b}: geduckt, mit angelegten Ohren und wedelnder Rute. Junge Wölfe stupsen dabei die Schnauze der Älteren an, so wie sie als Welpen um Futter gebettelt haben.' },
+    spiel: { name: 'Zum Spielen auffordern', text: '{a} geht vorn tief und streckt das Hinterteil hoch. Das heißt für {b}: Was jetzt kommt, ist Spiel und nicht ernst gemeint.' },
+    drohen: { name: 'Drohen', text: '{a} stellt das Nackenfell auf und zeigt die Zähne, {b} weicht aus. Drohen ersetzt den Kampf: Meist reicht das Zeichen, und niemand wird verletzt.' },
+    beschwichtigen: { name: 'Beschwichtigen', text: '{a} legt sich auf den Rücken und klemmt die Rute ein. Damit sagt der Wolf zu {b}: Ich will keinen Streit.' },
+    markieren: { name: 'Markieren', text: '{a} hinterlässt eine Duftmarke, {b} liest sie mit der Nase. Vor allem die Eltern markieren. Fremde riechen daran, dass dieses Revier besetzt ist.' },
 };
 
 /** Bewegt alle Tiere. Zeichnet nichts, jedes Tier trägt nur Ort, Richtung, Tempo und Haltung. */
@@ -312,8 +312,8 @@ export class Rudelleben
 
     *grussszene(a, b, ort)
     {
-        a.status = `begrüßt ${b.wolf.name}`;
-        b.status = `wird von ${a.wolf.name} begrüßt`;
+        a.status = ['begrüßt {name}', b.wolf];
+        b.status = ['wird von {name} begrüßt', a.wolf];
         yield* this.zueinander(a, b, ort);
         a.h = { ducken: 0.75, ohren: -0.8, wedeln: 1, schwanz: -0.25, kopf: 1.3, maul: 0.2 };
         b.h = { schwanz: 0.55, ohren: 0.5, kopf: -0.35 };
@@ -328,8 +328,8 @@ export class Rudelleben
 
     *spielszene(a, b, ort, dauer)
     {
-        a.status = `spielt mit ${b.wolf.name}`;
-        b.status = `spielt mit ${a.wolf.name}`;
+        a.status = ['spielt mit {name}', b.wolf];
+        b.status = ['spielt mit {name}', a.wolf];
         yield* this.zueinander(a, b, abstand(a.p, b.p) > 5 ? ort : null);
         a.h = { bogen: 1, schwanz: 0.8, wedeln: 1, maul: 0.3, ohren: 0.6 };
         b.h = { ohren: 1, neigen: 0.8 };
@@ -354,8 +354,8 @@ export class Rudelleben
 
     *drohszene(a, b, ort)
     {
-        a.status = `droht ${b.wolf.name}`;
-        b.status = `weicht ${a.wolf.name} aus`;
+        a.status = ['droht {name}', b.wolf];
+        b.status = ['weicht {name} aus', a.wolf];
         yield* this.zueinander(a, b, ort, 1.05);
         a.h = { nacken: 1, maul: 0.42, ohren: 1, schwanz: 0.95, steif: 1, ducken: 0.12, kopf: -0.35 };
         b.h = { ohren: -0.6 };
@@ -370,8 +370,8 @@ export class Rudelleben
 
     *beschwichtigungsszene(a, b, ort)
     {
-        a.status = `beschwichtigt ${b.wolf.name}`;
-        b.status = `steht bei ${a.wolf.name}`;
+        a.status = ['beschwichtigt {name}', b.wolf];
+        b.status = ['steht bei {name}', a.wolf];
         yield* this.zueinander(a, b, ort);
         b.h = { schwanz: 0.7, ohren: 0.8 };
         a.h = { ducken: 1, ohren: -1, schwanz: -0.8 };
@@ -461,7 +461,7 @@ export class Rudelleben
         const platz = art === 'markieren' ? MARKSTEIN : ort;
         // Weite Anreisen kosten nur Geduld
         for (const [k, w] of [[a, -1.4], [b, 1.6]]) if (abstand(k.p, platz) > 8) { const p = punkt(platz, 5, w); Object.assign(k.p, { ...p, y: boden(p.x, p.z) }); k.dir = auf(p, platz); k.v = 1; }
-        this.text = GESTEN[art].text(a.wolf.name, b.wolf.name);
+        this.text = [GESTEN[art].text, { a: a.wolf.name, b: b.wolf.name }];
         this.kamera = { paar: [a, b], abstand: 5 };
         yield* { begruessen: this.grussszene(a, b, ort), spiel: this.spielszene(a, b, ort, 7), drohen: this.drohszene(a, b, ort), beschwichtigen: this.beschwichtigungsszene(a, b, ort), markieren: this.markierszene(a, b) }[art];
     }
@@ -508,7 +508,7 @@ export class Rudelleben
         this.beute = Array.from({ length: 5 }, (_, i) => this.tier(i ? 'reh' : 'hirsch', { x: o.x - 6 + (i % 3) * 3.2, z: o.z - 8 + i * 2 }, { groesse: i ? 1.42 : 1.6, ton: i ? '#9c8474' : undefined, h: { tief: 1 } }));
         const opfer = this.beute[3];
         jaeger.forEach((k, i) => setze(k, { x: o.x + 27 + i * 1.7, z: o.z + 6 + Math.sin(i) * 0.3 }, -Math.PI / 2));
-        this.text = `Wittern: Der Wind steht günstig. Die Wölfe riechen die Hirsche, lange bevor sie sie sehen. Die Aussicht auf Erfolg liegt hier bei etwa ${prozent} von 100.`;
+        this.text = ['Wittern: Der Wind steht günstig. Die Wölfe riechen die Hirsche, lange bevor sie sie sehen. Die Aussicht auf Erfolg liegt hier bei etwa {prozent} von 100.', { prozent }];
         this.kamera = { fest: { x: o.x + 25, y: 2.1, z: o.z + 14 }, mitte: jaeger, abstand: 8 };
         jaeger.forEach((k, i) => { this.schicke(k, { x: o.x + 21 + i * 1.6, z: o.z + 6 }, SCHRITT, { kopf: 0.7, ohren: 1 }); k.status = 'wittert Beute'; });
         for (let t = 0; t < 1; t += yield) this.blende = 1 - t;

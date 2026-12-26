@@ -11,7 +11,7 @@ export const EREIGNISSE = {
 };
 const RAEUDE_TAGE = 140;
 const HERDE = 24;
-const NAMEN = {
+export const NAMEN = {
     w: ['Ylva', 'Tara', 'Lumi', 'Jola', 'Smilla', 'Frida', 'Nele', 'Alma', 'Kaja', 'Svea', 'Mira', 'Juna', 'Enya', 'Romy', 'Thea', 'Lotta', 'Isa', 'Wilma', 'Edda', 'Hedda', 'Malin', 'Greta', 'Liv', 'Pina'],
     m: ['Arik', 'Bosse', 'Finn', 'Milo', 'Ole', 'Lasse', 'Jaro', 'Tjark', 'Kuno', 'Levi', 'Mats', 'Nilo', 'Piet', 'Rasmus', 'Sven', 'Till', 'Veit', 'Yorick', 'Emil', 'Janko', 'Hauke', 'Ivo', 'Bela', 'Carlo'],
 };
@@ -93,6 +93,7 @@ export class Rudel
         return w;
     }
 
+    /** `text` ist ein deutscher Satz oder ein Paar aus Satz und Werten, übersetzt wird erst beim Anzeigen. */
     melde(text, art = '') { this.meldungen.push({ zeit: this.zeit, text, art }); }
 
     geht(w, art, ursache)
@@ -106,20 +107,20 @@ export class Rudel
     {
         if (!this.woelfe.includes(w)) return;
         const satz = {
-            schwaeche: `${w.name} war zu schwach und ist gestorben.`, krankheit: `${w.name} ist an einer Krankheit gestorben.`,
-            hunger: `${w.name} ist verhungert.`, verkehr: `${w.name} wurde von einem Auto erfasst und ist gestorben.`,
-            abschuss: `${w.name} wurde illegal geschossen.`, alter: `${w.name} ist alt geworden und gestorben.`,
-            kampf: `${w.name} ist bei einem Kampf mit fremden Wölfen gestorben.`, raeude: `${w.name} ist geschwächt durch die Räude gestorben.`,
-            ereignis: `${w.name} ist gestorben.`,
+            schwaeche: '{name} war zu schwach und ist gestorben.', krankheit: '{name} ist an einer Krankheit gestorben.',
+            hunger: '{name} ist verhungert.', verkehr: '{name} wurde von einem Auto erfasst und ist gestorben.',
+            abschuss: '{name} wurde illegal geschossen.', alter: '{name} ist alt geworden und gestorben.',
+            kampf: '{name} ist bei einem Kampf mit fremden Wölfen gestorben.', raeude: '{name} ist geschwächt durch die Räude gestorben.',
+            ereignis: '{name} ist gestorben.',
         }[ursache];
-        this.melde(satz, 'verlust');
+        this.melde([satz, w], 'verlust');
         this.geht(w, 'tot', ursache);
         if (!w.eltern) return;
         if (w.geschlecht === 'w') this.traechtig = null;
         const [rest] = this.eltern;
         if (!rest) return this.loeseAuf('beide');
         this.suche = { seit: this.zeit };
-        this.melde(`${rest.name} ist jetzt allein und sucht bis zur Paarungszeit einen neuen Partner von außerhalb.`, 'wichtig');
+        this.melde(['{name} ist jetzt allein und sucht bis zur Paarungszeit einen neuen Partner von außerhalb.', rest], 'wichtig');
     }
 
     loeseAuf(grund)
@@ -194,7 +195,7 @@ export class Rudel
             this.traechtig = null;
             const zahl = this.nahrung < 0.45 ? 3 : 4 + Math.floor(zufall() * 3);
             for (let i = 0; i < zahl; i++) this.neuerWolf({ geschlecht: zufall() < 0.5 ? 'w' : 'm', geboren: this.zeit, mutter, vater });
-            this.melde(`${mutter.name} hat ${zahl} Welpen geboren. Sie sind noch blind und taub.`, 'gut');
+            this.melde(['{name} hat {zahl} Welpen geboren. Sie sind noch blind und taub.', { name: mutter.name, zahl }], 'gut');
         }
         if (tag === GEBURT + 21 && this.hatWelpen()) this.melde('Die Welpen kommen zum ersten Mal aus der Höhle.');
         if (tag === HOEHLE_BIS && this.hatWelpen()) this.melde('Das Rudel zieht mit den Welpen an den Sommerplatz.');
@@ -241,7 +242,7 @@ export class Rudel
                 e.schafe.herde -= n;
                 e.schafe.gerissen += n;
                 this.nahrung = Math.min(1, this.nahrung + 0.05);
-                this.melde(`In der Nacht ${n === 1 ? 'wurde ein Schaf' : `wurden ${n} Schafe`} gerissen. Für den Schäfer ist das ein schwerer Verlust.`, 'verlust');
+                this.melde(n === 1 ? 'In der Nacht wurde ein Schaf gerissen. Für den Schäfer ist das ein schwerer Verlust.' : ['In der Nacht wurden {zahl} Schafe gerissen. Für den Schäfer ist das ein schwerer Verlust.', { zahl: n }], 'verlust');
                 if (e.schafe.herde < 12) { this.beende('schafe'); this.melde('Der Schäfer bringt seine Herde fort.', 'wichtig'); }
             } else if (e.schafe.schutz && zufall() < 0.012) this.melde('Zaun und Hunde haben die Wölfe abgehalten.', 'gut');
         }
@@ -279,7 +280,7 @@ export class Rudel
             const geschlecht = allein.geschlecht === 'w' ? 'm' : 'w';
             const neu = this.neuerWolf({ geschlecht, geboren: this.zeit - 730 - Math.floor(this.zufall() * 500), eltern: true });
             this.suche = null;
-            this.melde(`${allein.name} hat ${neu.name} getroffen. Die beiden bleiben zusammen, das Rudel besteht weiter.`, 'gut');
+            this.melde(['{a} hat {b} getroffen. Die beiden bleiben zusammen, das Rudel besteht weiter.', { a: allein.name, b: neu.name }], 'gut');
         } else if (this.tag === PAARUNG && dauer > 30) this.loeseAuf('partner');
     }
 
@@ -292,7 +293,7 @@ export class Rudel
             const p = (alter > 800 ? 0.03 : alter > 620 ? 0.012 : 0.0028) * (kalt ? 1 : 0.3);
             if (this.zufall() >= p) continue;
             this.geht(w, 'abgewandert');
-            this.melde(`${w.name} wandert ab und sucht einen Partner und ein eigenes Revier.`);
+            this.melde(['{name} wandert ab und sucht einen Partner und ein eigenes Revier.', w]);
         }
     }
 

@@ -1,9 +1,10 @@
 <!doctype html>
-<html lang="de">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Wolfsrudel 3D: Familie statt Alpha</title>
+<title>Wolf Pack 3D: a family, not an alpha</title>
+<meta name="description" content="Watch a wolf family live, hunt, howl and grow up in 3D. In English, German, Spanish and Russian.">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'><path fill='%23e8793a' d='M5 3l9 8h12l9-8 1 17-7 6-5 11h-8l-5-11-7-6z'/></svg>">
 <link rel="stylesheet" href="/src/style.css">
 </head>
@@ -23,6 +24,7 @@
     <button id="ton" aria-pressed="false">Ton: an</button>
     <button id="wissen">Mensch und Wolf</button>
     <button id="neu">Neues Rudel</button>
+    <div class="sprachen" role="group" aria-label="Sprache"></div>
 </div>
 
 <aside id="stammbaum" aria-label="Stammbaum">
@@ -60,7 +62,8 @@
 <div id="ereigniswahl" popover><h2>Ereignisse</h2><p>Was passiert mit dem Rudel, wenn sich etwas ändert?</p><div class="liste"></div></div>
 
 <dialog id="start">
-    <h2>Das ist kein Rudel mit Alpha&shy;wolf. Das ist eine Familie.</h2>
+    <div class="sprachen" role="group" aria-label="Sprache"></div>
+    <h2>Das ist kein Rudel mit Alphawolf. Das ist eine Familie.</h2>
     <p>Mutter, Vater, drei Jährlinge und fünf Welpen leben in einem Kiefernwald, wie es ihn in der Lausitz gibt. Du kannst jedem von ihnen folgen, über Jahre zusehen und erfahren, wie Wölfe miteinander reden.</p>
     <p class="leise">Ziehen dreht den Blick, das Mausrad zoomt, die Pfeiltasten bewegen dich durchs Revier. Ein Klick auf einen Wolf zeigt, wer er ist.</p>
     <form method="dialog"><button class="haupt" autofocus>Umsehen</button><button value="leben">Runas Leben ansehen</button></form>
