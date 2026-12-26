@@ -1,6 +1,12 @@
 # Wolfsrudel 3D
 
+[English](README.md) · **Deutsch**
+
 Ein Rudel hat keinen Alphawolf, es ist eine Familie. Diese interaktive 3D-Simulation zeigt im Browser, wie Mutter, Vater, Jährlinge und Welpen in einem Kiefernwald der Lausitz zusammenleben. Für Jugendliche und Erwachsene.
+
+**[Im Browser ausprobieren](https://alexander-weber.com/wolfsrudel-3d/)**, ohne Installation. Auf Englisch, Deutsch, Spanisch und Russisch, umschaltbar oben rechts.
+
+![Wolfsfamilie auf einer Lichtung im Kiefernwald](docs/bilder/uebersicht.jpg)
 
 ## Was es zu entdecken gibt
 
@@ -12,11 +18,17 @@ Ein Rudel hat keinen Alphawolf, es ist eine Familie. Diese interaktive 3D-Simula
 - **Ereignisse:** weniger Wild, fremde Wölfe, Räude, Straße mit Grünbrücke, Schafherde mit Herdenschutz, Tod eines Elternteils.
 - **Mensch und Wolf:** kurze Hintergrundtexte.
 
+| Runas erster Winter | Partnersuche |
+| --- | --- |
+| ![Wölfe laufen hintereinander durch den Schnee](docs/bilder/winter.jpg) | ![Runa heult im Mondlicht](docs/bilder/nacht.jpg) |
+
 ## Starten
 
 Nötig sind Node.js 22.12 oder neuer und ein Browser mit WebGL.
 
 ```sh
+git clone https://github.com/MatrixWeber/wolfsrudel-3d.git
+cd wolfsrudel-3d
 npm install
 npm run dev
 ```
@@ -45,6 +57,7 @@ Dann http://127.0.0.1:8103 öffnen.
 | `src/landschaft.js`, `src/szene.js` | Darstellung mit Three.js, Kamera |
 | `src/klang.js` | Heulen, im Browser erzeugt |
 | `src/main.js`, `src/style.css` | Oberfläche und Hauptschleife |
+| `src/texte.js`, `src/sprache.js` | Übersetzungen und Sprachwahl |
 
 Die Begriffe stehen im [Glossar](GLOSSARY.md).
 
@@ -53,5 +66,9 @@ Die Begriffe stehen im [Glossar](GLOSSARY.md).
 - Ein Lernmodell, keine Vorhersage. Sterblichkeit und Jagderfolg sind grobe Richtwerte.
 - Das Revier ist stark verkleinert. Echte Rudel nutzen oft 200 bis 300 Quadratkilometer.
 - Ein Tag dauert zwei Sekunden. Tag und Nacht wechseln deshalb nicht von selbst, sondern per Knopf.
-- Für Handys ist die Oberfläche nicht gedacht.
+- Auf Handys läuft die App, der Stammbaum fehlt dort aber.
 - Bei niedriger Bildrate senkt die App selbst Auflösung, Fell, Gras und Schatten.
+
+## Lizenz
+
+[MIT](LICENSE). Three.js steht ebenfalls unter MIT. Die Schriften Vollkorn, Atkinson Hyperlegible und Nunito stehen unter der SIL Open Font License 1.1.
