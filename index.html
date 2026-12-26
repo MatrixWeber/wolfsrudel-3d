@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wolfsrudel 3D: Familie statt Alpha</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'><path fill='%23e8793a' d='M5 3l9 8h12l9-8 1 17-7 6-5 11h-8l-5-11-7-6z'/></svg>">
+<link rel="stylesheet" href="/src/style.css">
+</head>
+<body>
+<canvas id="bild" aria-label="Dreidimensionale Ansicht des Wolfsreviers. Ziehen dreht, Mausrad zoomt, Pfeiltasten bewegen."></canvas>
+<div id="blende"></div>
+
+<header id="kopf">
+    <h1>Wolfsrudel</h1>
+    <button id="chef">Wer ist hier der Chef?</button>
+</header>
+
+<div id="oben">
+    <div class="gruppe" role="group" aria-label="Tageszeit" id="tageszeit">
+        <button data-zeit="tag">Tag</button><button data-zeit="daemmerung">Dämmerung</button><button data-zeit="nacht">Nacht</button>
+    </div>
+    <button id="ton" aria-pressed="false">Ton: an</button>
+    <button id="wissen">Mensch und Wolf</button>
+    <button id="neu">Neues Rudel</button>
+</div>
+
+<aside id="stammbaum" aria-label="Stammbaum">
+    <details open><summary><h2>Stammbaum</h2></summary><div id="baum"></div></details>
+</aside>
+
+<aside id="karte" aria-label="Ausgewählter Wolf" hidden></aside>
+<div id="meldungen" role="log" aria-live="polite"></div>
+<div id="untertitel" hidden><p aria-live="polite"></p><button id="regieEnde">Beenden</button></div>
+
+<footer id="leiste">
+    <div id="taten">
+        <button id="jagd">Jagd begleiten</button>
+        <button id="heulen">Heulen</button>
+        <button popovertarget="gestenwahl">Gesten</button>
+        <button popovertarget="ereigniswahl">Ereignisse</button>
+        <button id="uebersicht">Übersicht</button>
+        <button id="leben" class="haupt">Runas Leben</button>
+    </div>
+    <div id="zeit">
+        <p id="datum"></p>
+        <div class="gruppe" role="group" aria-label="Rudelzeit" id="tempo">
+            <button data-tempo="0" aria-label="Pause">Pause</button><button data-tempo="1">1×</button><button data-tempo="3">3×</button><button data-tempo="10">10×</button>
+        </div>
+        <div id="jahr"><div id="band"></div><i id="zeiger"></i><div id="spruenge"></div></div>
+    </div>
+</footer>
+
+<nav id="kapitel" aria-label="Runas Leben" hidden>
+    <ol></ol>
+    <div><button id="kapitelPause">Pause</button><button id="kapitelZurueck">Zurück</button><button id="kapitelVor" class="haupt">Weiter</button><button id="kapitelEnde">Zum Rudel</button></div>
+</nav>
+
+<div id="gestenwahl" popover><h2>Gesten</h2><p>Wölfe reden mit dem ganzen Körper. Wähle eine Geste, zwei Wölfe zeigen sie dir.</p><div class="liste"></div></div>
+<div id="ereigniswahl" popover><h2>Ereignisse</h2><p>Was passiert mit dem Rudel, wenn sich etwas ändert?</p><div class="liste"></div></div>
+
+<dialog id="start">
+    <h2>Das ist kein Rudel mit Alpha&shy;wolf. Das ist eine Familie.</h2>
+    <p>Mutter, Vater, drei Jährlinge und fünf Welpen leben in einem Kiefernwald, wie es ihn in der Lausitz gibt. Du kannst jedem von ihnen folgen, über Jahre zusehen und erfahren, wie Wölfe miteinander reden.</p>
+    <p class="leise">Ziehen dreht den Blick, das Mausrad zoomt, die Pfeiltasten bewegen dich durchs Revier. Ein Klick auf einen Wolf zeigt, wer er ist.</p>
+    <form method="dialog"><button class="haupt" autofocus>Umsehen</button><button value="leben">Runas Leben ansehen</button></form>
+</dialog>
+
+<dialog id="chefdialog">
+    <h2>Der Chef heißt Mama. Und Papa.</h2>
+    <p id="cheftext"></p>
+    <p>Die Idee vom „Alphawolf“ stammt aus Beobachtungen in Gehegen, vor allem im Basler Zoo der 1940er-Jahre. Dort lebten erwachsene Wölfe eng zusammen und konnten nicht weg. Sie stritten um den Rang.</p>
+    <p>In freier Wildbahn sieht es anders aus. Ein Rudel ist fast immer eine Familie. Die Eltern gehen voran, weil sie Erfahrung haben. Wer erwachsen wird, kämpft nicht um ihren Platz, sondern zieht los und gründet selbst eine Familie.</p>
+    <p>Der Wolfsforscher L. David Mech machte den Begriff „Alpha“ 1970 mit einem Buch bekannt. Später hat er ihn selbst korrigiert und darum gebeten, das Buch nicht mehr zu drucken.</p>
+    <form method="dialog"><button class="haupt">Verstanden</button></form>
+</dialog>
+
+<dialog id="wissensdialog" class="breit">
+    <h2>Mensch und Wolf</h2>
+    <details open><summary>Zurück in Deutschland</summary><p>Um 1850 waren Wölfe hier fast überall ausgerottet. Im Jahr 2000 zog in der Lausitz zum ersten Mal wieder ein Paar Welpen auf. Im Monitoringjahr 2023/24 zählten die Bundesländer 209 Rudel.</p></details>
+    <details><summary>Schafe und Herdenschutz</summary><p>Wölfe fressen vor allem Rehe, Hirsche und Wildschweine. Ungeschützte Schafe sind für sie aber leichte Beute, und für Schäferinnen und Schäfer ist jeder Riss ein Verlust. In einem Pferch können die Schafe nicht fliehen, deshalb tötet ein Wolf dort manchmal mehr Tiere, als er frisst.</p><p>Gut gespannte Elektrozäune und Herdenschutzhunde senken das Risiko deutlich. Ganz ausschließen können sie Risse nicht. Sie kosten Geld und viel Arbeit.</p></details>
+    <details><summary>Straßen</summary><p>Die meisten tot gefundenen Wölfe in Deutschland sind Verkehrsopfer. Oft trifft es junge Tiere. Grünbrücken und Zäune an Straßen helfen auch Hirschen, Luchsen und Autofahrern.</p></details>
+    <details><summary>Illegale Abschüsse</summary><p>Immer wieder werden Wölfe unerlaubt getötet. Das ist eine Straftat. Weil viele Fälle nie entdeckt werden, kennt niemand die genaue Zahl.</p></details>
+    <details><summary>Einem Wolf begegnen</summary><p>Wölfe weichen Menschen meist aus. Wer doch einen sieht, bleibt stehen, hält Abstand und nimmt den Hund an die Leine. Kommt der Wolf näher, hilft lautes Rufen und langsames Zurückgehen. Niemals füttern oder nachlaufen.</p></details>
+    <details><summary>Was hier vereinfacht ist</summary><p>Das Revier ist stark verkleinert. In Wirklichkeit nutzt ein Rudel oft 200 bis 300 Quadratkilometer. Wölfe sind außerdem viel seltener zu sehen als hier, und Schnee liegt nicht in jedem Winter.</p><p>Geburten, Todesfälle und Jagden folgen einfachen Wahrscheinlichkeiten. Die App erklärt Zusammenhänge, sie sagt nichts voraus. Das Heulen ist künstlich erzeugt.</p></details>
+    <form method="dialog"><button class="haupt">Schließen</button></form>
+</dialog>
+
+<dialog id="endedialog">
+    <h2>Das Rudel löst sich auf</h2>
+    <p id="endetext"></p>
+    <p>Auch das gehört zum Leben der Wölfe. Die Jüngeren können anderswo einen Partner finden und ein neues Rudel gründen.</p>
+    <form method="dialog"><button class="haupt">Neues Rudel beginnen</button></form>
+</dialog>
+
+<dialog id="lebensdialog">
+    <h2>Runa hat ihr eigenes Rudel</h2>
+    <p>Sie musste dafür niemanden besiegen. Sie wurde groß, zog los, fand Falk und bekam mit ihm Welpen. So entstehen fast alle Wolfsrudel.</p>
+    <form method="dialog"><button class="haupt">Zurück zum Rudel</button><button value="nochmal">Noch einmal ansehen</button></form>
+</dialog>
+<script type="module" src="/src/main.js"></script>
+</body>
+</html>
