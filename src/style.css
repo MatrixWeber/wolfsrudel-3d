@@ -150,6 +150,8 @@ dialog::backdrop { background: rgb(8 14 15 / 0.55); }
 dialog h2 { font-size: 35px; margin-bottom: 14px; }
 dialog p + p { margin-top: 12px; }
 dialog .leise { color: #56605a; }
+.nur-finger { display: none; }
+@media (hover: none) and (pointer: coarse) { .nur-maus { display: none; } .nur-finger { display: block; } }
 dialog form { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 24px; }
 dialog button { border-color: rgb(16 25 26 / 0.35); }
 dialog button:hover { background: rgb(16 25 26 / 0.1); }
@@ -197,5 +199,45 @@ body:is(.regie, .kapitel) #oben { top: 14px; }
     #kopf button { padding-inline: 10px; }
     dialog { padding: 24px 22px; }
     dialog h2 { font-size: 28px; }
+}
+/* Handy quer: schmale Zeilen oben und unten, damit das Rudel dazwischen sichtbar bleibt. Zu lange Zeilen lassen sich wischen. */
+@media (max-height: 500px) and (orientation: landscape) {
+    :root { --rand: 12px; }
+    button { min-height: 36px; padding: 5px 10px; font-size: 14px; }
+    #kopf { top: 8px; }
+    #kopf h1, #stammbaum { display: none; }
+    #oben { top: 8px; left: 176px; right: 0; padding-right: 8px; flex-wrap: nowrap; gap: 5px; }
+    body:is(.regie, .kapitel) #oben { top: 8px; left: var(--rand); }
+    #oben, #taten { overflow-x: auto; scrollbar-width: none; }
+    #oben > *, #taten > * { flex: none; }
+    #oben button { padding-inline: 7px; }
+    #oben .sprachen button { min-width: 32px; padding-inline: 3px; }
+    #karte { left: auto; right: var(--rand); width: 290px; top: 52px; bottom: auto; max-height: calc(100vh - 52px - var(--fuss) - 4px); padding: 12px 14px; }
+    #karte h2 { font-size: 24px; }
+    #meldungen { top: 52px; width: min(480px, calc(100vw - 24px)); }
+    #leiste, #kapitel { padding: 14px var(--rand) 6px; }
+    #taten { flex-wrap: nowrap; gap: 6px; margin-bottom: 6px; }
+    #zeit { grid-template-columns: auto auto 1fr; gap: 4px 14px; }
+    #datum { font-size: 17px; white-space: nowrap; }
+    #datum small { font-size: 13px; }
+    #jahr { grid-column: auto; height: 42px; }
+    #spruenge button, #spruenge button:nth-child(even) { top: 14px; padding: 5px 3px; font-size: 13px; }
+    #spruenge button:nth-child(even)::before { top: -7px; height: 9px; }
+    #spruenge button:first-child { translate: -20px 0; }
+    #spruenge button:first-child::before { left: 20px; }
+    #spruenge button:nth-child(2) { translate: -14px 0; }
+    #spruenge button:nth-child(2)::before { left: 14px; }
+    #kapitel ol { grid-template-columns: repeat(8, 1fr); margin-bottom: 6px; }
+    #kapitel li button { padding: 5px 4px; font-size: 13px; }
+    #kapitel li small { display: none; }
+    #untertitel { bottom: calc(var(--fuss) + 6px); padding: 8px 12px 8px 16px; }
+    #untertitel p { font-size: 16px; line-height: 1.3; }
+    [popover] { bottom: 8px; max-height: calc(100vh - 16px); }
+    dialog { padding: 18px 24px; }
+    dialog h2 { font-size: 26px; margin-bottom: 8px; }
+    dialog form { margin-top: 14px; }
+}
+@media (max-height: 500px) and (max-width: 759px) and (orientation: landscape) {
+    #jahr { grid-column: 1 / -1; }
 }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }

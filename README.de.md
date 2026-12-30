@@ -42,6 +42,7 @@ Dann http://127.0.0.1:8103 öffnen.
 | Eingabe | Wirkung |
 | --- | --- |
 | Ziehen, Mausrad | drehen, zoomen |
+| Touch: ein Finger, zwei Finger | drehen, zoomen |
 | Pfeiltasten | durchs Revier bewegen |
 | Klick auf einen Wolf | auswählen und folgen |
 | Esc | Folgen, Jagd, Geste oder Kapitel beenden |

@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { NAMEN, Rudel } from '../src/modell.js';
 import { dauer, setzeSprache, SPRACHEN, t } from '../src/sprache.js';
 import { NAMEN_RU, TEXTE } from '../src/texte.js';
@@ -63,5 +63,34 @@ describe('Übersetzungen', () => {
         expect([jahre(1), jahre(2)]).toEqual(['1 year', '2 years']);
         setzeSprache('ru');
         expect([jahre(1), jahre(3), jahre(5)]).toEqual(['1 год', '3 года', '5 лет']);
+    });
+});
+
+describe('Sprachwahl', () => {
+    afterEach(() => vi.unstubAllGlobals());
+
+    async function lade(search, gemerkt = null)
+    {
+        const speicher = { getItem: () => gemerkt, setItem: vi.fn() };
+        const history = { replaceState: vi.fn() };
+        vi.stubGlobal('location', { search });
+        vi.stubGlobal('localStorage', speicher);
+        vi.stubGlobal('history', history);
+        vi.resetModules();
+        return { ...await import('../src/sprache.js'), speicher, history };
+    }
+
+    it('?lang= geht vor der gemerkten Sprache und wird gemerkt, Unbekanntes zählt nicht', async () => {
+        const { aktuelleSprache, speicher } = await lade('?lang=de', 'es');
+        expect(aktuelleSprache()).toBe('de');
+        expect(speicher.setItem).toHaveBeenCalledWith('wolfsrudel-sprache', 'de');
+        expect((await lade('?lang=xx', 'es')).aktuelleSprache()).toBe('es');
+        expect((await lade('')).aktuelleSprache()).toBe('en');
+    });
+
+    it('ein Wechsel in der App ersetzt ?lang= in der Adresse', async () => {
+        const { setzeSprache: wechsle, history } = await lade('?lang=de');
+        wechsle('ru');
+        expect(history.replaceState).toHaveBeenCalledWith(null, '', '?lang=ru');
     });
 });

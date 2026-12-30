@@ -42,6 +42,7 @@ Then open http://127.0.0.1:8103.
 | Input | Effect |
 | --- | --- |
 | Drag, mouse wheel | turn, zoom |
+| Touch: one finger, two fingers | turn, zoom |
 | Arrow keys | move through the territory |
 | Click on a wolf | select and follow |
 | Esc | stop following, or end a hunt, gesture or chapter |

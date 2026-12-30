@@ -5,16 +5,23 @@ const SPALTE = { en: 0, es: 1, ru: 2 };
 const SPEICHER = 'wolfsrudel-sprache';
 
 let sprache = 'en';
+const verlinkt = new URLSearchParams(globalThis.location?.search).get('lang');
 try {
     const gemerkt = localStorage.getItem(SPEICHER);
     if (Object.hasOwn(SPRACHEN, gemerkt)) sprache = gemerkt;
 } catch { /* gesperrter Speicher: dann eben Englisch */ }
+if (Object.hasOwn(SPRACHEN, verlinkt)) {
+    sprache = verlinkt;
+    try { localStorage.setItem(SPEICHER, verlinkt); } catch { /* ?lang= in der Adresse genügt */ }
+}
 
 export const aktuelleSprache = () => sprache;
 
 export function setzeSprache(neu)
 {
     sprache = neu;
+    // Sonst gewinnt beim Neuladen wieder das alte ?lang= der Adresse.
+    globalThis.history?.replaceState(null, '', `?lang=${neu}`);
     try { localStorage.setItem(SPEICHER, neu); } catch { /* gilt dann nur bis zum Neuladen */ }
 }
 
